@@ -56,6 +56,21 @@ public class PantallaJuego implements Screen {
     private float cooldownEscudo = 0f;
     private final float duracionCooldownEscudo = 10f;
 
+    // Estadísticas para el sistema adaptativo
+    private final EstadisticasJugador estadisticas = new EstadisticasJugador();
+
+    // Evaluador del sistema adaptativo
+    private final EvaluadorRendimiento evaluador = new EvaluadorRendimiento();
+
+    // Selector de estrategias mediante Java Reflection
+    private final SelectorEstrategia selectorEstrategia = new SelectorEstrategia();
+
+    // Evitar que la ayuda automática se active varias veces
+    private boolean ayudaAutomaticaUtilizada = false;
+
+    // Vidas antes de comprobar si el jugador recibió daño
+    private int vidasAnteriores = -1;
+
     // Efecto visual del teletransporte del Mago
     private boolean efectoTeletransporteActivo = false;
     private float tiempoEfectoTeletransporte = 0f;
@@ -585,8 +600,57 @@ public class PantallaJuego implements Screen {
             escenario.getAlturaPiso()
         );
 
-        // [Mario] Plataformas, bloques sólidos y obstáculos del escenario
+        // Plataformas, bloques sólidos y obstáculos del escenario
         escenario.resolverColisiones(jugador, xAnterior, yAnterior);
+
+        // Registrar daños reales para el sistema adaptativo
+        int vidasActuales = jugador.getVidas();
+
+        if (vidasAnteriores == -1) {
+            // Primera lectura: guardar las vidas iniciales
+            vidasAnteriores = vidasActuales;
+        } else if (vidasActuales < vidasAnteriores) {
+
+            int vidasPerdidas = vidasAnteriores - vidasActuales;
+
+            for (int i = 0; i < vidasPerdidas; i++) {
+                estadisticas.registrarDanio();
+            }
+
+            System.out.println(
+                "Daños recibidos: " + estadisticas.getDaniosRecibidos()
+            );
+
+            // Evaluar el rendimiento del jugador
+            String rendimiento = evaluador.evaluar(estadisticas);
+
+            System.out.println(
+                "Rendimiento del jugador: " + rendimiento
+            );
+
+            // Seleccionar la estrategia mediante Java Reflection
+            EstrategiaAdaptativa estrategia =
+                    selectorEstrategia.seleccionar(rendimiento);
+
+            // Evitar repetir la ayuda automática
+            if ("NECESITA_AYUDA".equals(rendimiento)) {
+
+                if (!ayudaAutomaticaUtilizada) {
+                    estrategia.aplicar(jugador);
+                    ayudaAutomaticaUtilizada = true;
+                }
+
+            } else {
+                estrategia.aplicar(jugador);
+            }
+
+            System.out.println(
+                "Estrategia seleccionada: " + estrategia.getNombre()
+            );
+        }
+
+        // Actualizar las vidas guardadas
+        vidasAnteriores = vidasActuales;
 
         // Comprobar si perdió las 3 vidas -> ir a Game Over
         if (!jugador.estaVivo()) {
