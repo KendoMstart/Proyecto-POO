@@ -10,3 +10,9 @@ build
 
 # Archivos compilados
 app/bin/
+
+# Archivos generados por Maven
+/target/
+
+# Registros de fallos de Java
+hs_err_pid*.log
