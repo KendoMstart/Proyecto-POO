@@ -184,8 +184,8 @@ public class Personaje {
             mirandoDerecha = true;
         }
 
-        // Salto y doble salto (W)
-        if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
+        // Salto y doble salto (Espacio) 
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
             if (enSuelo) {
                 velocidadY = fuerzaSalto;
                 enSuelo = false;
