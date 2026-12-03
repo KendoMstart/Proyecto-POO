@@ -235,6 +235,16 @@ public class PantallaJuego implements Screen {
     @Override
     public void render(float delta) {
 
+        // [Mario] Animación del héroe al atacar y al usar su habilidad especial
+        if (jugador instanceof Heroe heroe) {
+            if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT) && cooldownGolpe <= 0f) {
+                heroe.animarAtaque();
+            }
+            if (Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT) && cooldownAtaqueEspecial <= 0f) {
+                heroe.animarEspecial();
+            }
+        }
+
         // Ataque básico del Arquero con clic izquierdo
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
                 && personajeSeleccionado == 3) {
@@ -567,10 +577,16 @@ public class PantallaJuego implements Screen {
         }
 
         // Actualizar movimiento y stamina
+        float xAnterior = jugador.getX();
+        float yAnterior = jugador.getY();
+
         jugador.actualizar(
             delta,
             escenario.getAlturaPiso()
         );
+
+        // [Mario] Plataformas, bloques sólidos y obstáculos del escenario
+        escenario.resolverColisiones(jugador, xAnterior, yAnterior);
 
         // Comprobar si perdió las 3 vidas -> ir a Game Over
         if (!jugador.estaVivo()) {

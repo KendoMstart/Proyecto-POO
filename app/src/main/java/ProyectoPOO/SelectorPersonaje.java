@@ -38,6 +38,7 @@ public class SelectorPersonaje implements Screen {
 
     private final Texture[] texturasPreview = new Texture[3];
     private int seleccionado = 0;
+    private boolean saliendo = false; // evita seguir dibujando con recursos ya liberados
 
     public SelectorPersonaje(Main game, Escenario escenario) {
         this.game = game;
@@ -59,6 +60,9 @@ public class SelectorPersonaje implements Screen {
     @Override
     public void render(float delta) {
         procesarEntrada();
+        if (saliendo) {
+            return;
+        }
 
         Gdx.gl.glClearColor(0.11f, 0.13f, 0.19f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -146,6 +150,7 @@ public class SelectorPersonaje implements Screen {
     }
 
     private void confirmarSeleccion() {
+        saliendo = true;
         Personaje elegido = crearPersonaje(seleccionado, 150f, escenario.getAlturaPiso(), 48f, 64f);
         game.setScreen(new PantallaJuego(game, escenario, elegido));
         dispose();
