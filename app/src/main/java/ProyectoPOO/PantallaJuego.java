@@ -64,6 +64,9 @@ public class PantallaJuego implements Screen {
 
     // Selector de estrategias mediante Java Reflection
     private final SelectorEstrategia selectorEstrategia = new SelectorEstrategia();
+   
+    // Historial de decisiones del sistema adaptativo
+    private final RegistroDecisiones registroDecisiones = new RegistroDecisiones();
 
     // Evitar que la ayuda automática se active varias veces
     private boolean ayudaAutomaticaUtilizada = false;
@@ -104,6 +107,10 @@ public class PantallaJuego implements Screen {
 
     // Constructor principal con personaje elegido
     public PantallaJuego(Main game, Escenario escenario, Personaje jugadorElegido) {
+       
+        // Preparar la base de datos del sistema adaptativo
+        ConexionBD.crearTabla();
+
         this.game = game;
         this.escenario = escenario;
 
@@ -647,6 +654,28 @@ public class PantallaJuego implements Screen {
             System.out.println(
                 "Estrategia seleccionada: " + estrategia.getNombre()
             );
+            
+            // Registrar la decisión del sistema adaptativo
+            String motivo = "El jugador ha recibido "
+                    + estadisticas.getDaniosRecibidos()
+                    + " daños durante la partida";
+
+            registroDecisiones.registrar(
+                rendimiento,
+                estrategia.getNombre(),
+                motivo
+            );
+
+            // Guardar las decisiones automáticamente en JSON
+            registroDecisiones.guardarEnArchivo();
+
+            // Guardar también la decisión en SQLite mediante JDBC
+            ConexionBD.guardarDecision(
+                rendimiento,
+                estrategia.getNombre(),
+                motivo
+            );
+
         }
 
         // Actualizar las vidas guardadas

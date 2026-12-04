@@ -15,4 +15,11 @@ app/bin/
 /target/
 
 # Registros de fallos de Java
+hs_err_pid*.log}
+
+# Datos generados por el sistema adaptativo
+registro_adaptativo.db
+registro_decisiones.json
+
+# Archivos de errores generados por Java
 hs_err_pid*.log
