@@ -7,6 +7,12 @@ class EstrategiaScala extends EstrategiaAdaptativa {
   }
 
   override def aplicar(jugador: Personaje): Unit = {
-    println("Estrategia implementada en Scala")
+
+    // Aumentar ligeramente el desafío para jugadores expertos
+    if (jugador != null) {
+      jugador.setMultiplicadorVelocidad(0.9f)
+    }
+
+    println("Estrategia EXPERTO: velocidad reducida un 10% desde Scala")
   }
 }

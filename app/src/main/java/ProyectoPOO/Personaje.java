@@ -28,6 +28,10 @@ public class Personaje {
     protected float velocidadX = 0;
     protected float velocidadY = 0;
     protected float velocidadCaminar = 350f;
+
+    // Multiplicador utilizado por el sistema adaptativo
+    protected float multiplicadorVelocidad = 1.0f;
+
     protected float fuerzaSalto = 550f;
     protected float gravedad = -1200f;
     protected boolean enSuelo = false;
@@ -169,6 +173,10 @@ public class Personaje {
             velocidadActual = velocidadCaminar;
         }
 
+        // Aplicar el ajuste de velocidad del sistema adaptativo
+        velocidadActual *= multiplicadorVelocidad;
+
+        // Continuar con el movimiento horizontal
         velocidadX = 0;
         if (moverIzquierda && !moverDerecha) {
             velocidadX = -velocidadActual;
@@ -364,6 +372,17 @@ public class Personaje {
 
     public float getAlto() {
         return alto;
+    }
+
+    // Permitir que el sistema adaptativo ajuste la velocidad
+    public void setMultiplicadorVelocidad(float multiplicador) {
+        // Evitar valores negativos o una velocidad igual a cero
+        this.multiplicadorVelocidad = Math.max(0.5f, Math.min(multiplicador, 1.5f));
+    }
+    
+    // Consultar el multiplicador de velocidad actual
+    public float getMultiplicadorVelocidad() {
+        return multiplicadorVelocidad;
     }
 
     public float getStamina() {

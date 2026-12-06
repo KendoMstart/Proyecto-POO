@@ -71,6 +71,12 @@ public class PantallaJuego implements Screen {
     // Evitar que la ayuda automática se active varias veces
     private boolean ayudaAutomaticaUtilizada = false;
 
+    // Recordar el último rendimiento evaluado
+    private String ultimoRendimiento = "";
+
+    // Recordar cuántos enemigos había derrotado el jugador
+    private int enemigosDerrotadosAnteriores = 0;
+
     // Vidas antes de comprobar si el jugador recibió daño
     private int vidasAnteriores = -1;
 
@@ -240,7 +246,7 @@ public class PantallaJuego implements Screen {
     private void actualizarTexto() {
         titleLabel.setText(
             "Escenario: " + escenario.getNombre()
-            + " | A, D = mover, W = saltar"
+            + " | A, D = mover, Espacio = saltar"
             + " | Shift = correr"
             + " | 1, 2, 3 = cambiar escenario"
             + " | H = probar daño"
@@ -610,15 +616,18 @@ public class PantallaJuego implements Screen {
         // Plataformas, bloques sólidos y obstáculos del escenario
         escenario.resolverColisiones(jugador, xAnterior, yAnterior);
 
-        // Registrar daños reales para el sistema adaptativo
+       // Detectar si el jugador ha derrotado nuevos enemigos
+        boolean enemigosNuevos =
+                estadisticas.getEnemigosDerrotados() > enemigosDerrotadosAnteriores;
+
         int vidasActuales = jugador.getVidas();
 
         if (vidasAnteriores == -1) {
             // Primera lectura: guardar las vidas iniciales
             vidasAnteriores = vidasActuales;
-        } else if (vidasActuales < vidasAnteriores) {
+        } else if (vidasActuales < vidasAnteriores || enemigosNuevos) {
 
-            int vidasPerdidas = vidasAnteriores - vidasActuales;
+            int vidasPerdidas = Math.max(0, vidasAnteriores - vidasActuales);
 
             for (int i = 0; i < vidasPerdidas; i++) {
                 estadisticas.registrarDanio();
@@ -631,6 +640,12 @@ public class PantallaJuego implements Screen {
             // Evaluar el rendimiento del jugador
             String rendimiento = evaluador.evaluar(estadisticas);
 
+            // Detectar si cambió el nivel de rendimiento
+            boolean rendimientoCambio = !rendimiento.equals(ultimoRendimiento);
+
+            // Recordar el rendimiento actual
+            ultimoRendimiento = rendimiento;
+
             System.out.println(
                 "Rendimiento del jugador: " + rendimiento
             );
@@ -638,6 +653,17 @@ public class PantallaJuego implements Screen {
             // Seleccionar la estrategia mediante Java Reflection
             EstrategiaAdaptativa estrategia =
                     selectorEstrategia.seleccionar(rendimiento);
+
+            // Mostrar el multiplicador actual de velocidad
+            System.out.println(
+                "Multiplicador de velocidad antes de aplicar estrategia: "
+                + jugador.getMultiplicadorVelocidad()
+            );
+
+           // Restaurar la velocidad si el jugador ya no es EXPERTO
+            if (!"EXPERTO".equals(rendimiento)) {
+                jugador.setMultiplicadorVelocidad(1.0f);
+            }
 
             // Evitar repetir la ayuda automática
             if ("NECESITA_AYUDA".equals(rendimiento)) {
@@ -654,32 +680,55 @@ public class PantallaJuego implements Screen {
             System.out.println(
                 "Estrategia seleccionada: " + estrategia.getNombre()
             );
+
+            // Comprobar la velocidad después de aplicar la estrategia
+            System.out.println(
+                "Multiplicador de velocidad después de aplicar estrategia: "
+                + jugador.getMultiplicadorVelocidad()
+            );
             
-            // Registrar la decisión del sistema adaptativo
-            String motivo = "El jugador ha recibido "
-                    + estadisticas.getDaniosRecibidos()
-                    + " daños durante la partida";
+          // Registrar solamente cuando cambie el rendimiento
+            if (rendimientoCambio) {
 
-            registroDecisiones.registrar(
-                rendimiento,
-                estrategia.getNombre(),
-                motivo
-            );
+                // Registrar el motivo de la decisión adaptativa
+                String motivo;
 
-            // Guardar las decisiones automáticamente en JSON
-            registroDecisiones.guardarEnArchivo();
+                if (enemigosNuevos && vidasActuales >= vidasAnteriores) {
+                    motivo = "El jugador ha derrotado "
+                            + estadisticas.getEnemigosDerrotados()
+                            + " enemigos durante la partida";
+                } else {
+                    motivo = "El jugador ha recibido "
+                            + estadisticas.getDaniosRecibidos()
+                            + " daños durante la partida";
+                }
 
-            // Guardar también la decisión en SQLite mediante JDBC
-            ConexionBD.guardarDecision(
-                rendimiento,
-                estrategia.getNombre(),
-                motivo
-            );
+                registroDecisiones.registrar(
+                    rendimiento,
+                    estrategia.getNombre(),
+                    motivo
+                );
+
+                // Guardar las decisiones automáticamente en JSON
+                registroDecisiones.guardarEnArchivo();
+
+                // Guardar también la decisión en SQLite mediante JDBC
+                ConexionBD.guardarDecision(
+                    rendimiento,
+                    estrategia.getNombre(),
+                    motivo
+                );
+            }
 
         }
 
         // Actualizar las vidas guardadas
         vidasAnteriores = vidasActuales;
+
+       
+
+        // Actualizar el contador de enemigos derrotados
+        enemigosDerrotadosAnteriores = estadisticas.getEnemigosDerrotados();
 
         // Comprobar si perdió las 3 vidas -> ir a Game Over
         if (!jugador.estaVivo()) {
