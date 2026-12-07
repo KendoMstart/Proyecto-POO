@@ -64,6 +64,12 @@ public class Personaje {
     protected float tiempoInvulnerable = 0f;
     protected float duracionInvulnerabilidad = 1.0f;
 
+    // Empuje horizontal al recibir golpes de enemigos (se va frenando solo)
+    protected float empujeX = 0f;
+
+    // Ancho del mapa actual (la cámara sigue al jugador). -1 = ancho de pantalla
+    protected float anchoMundo = -1f;
+
     public Personaje(
         float x,
         float y,
@@ -211,6 +217,15 @@ public class Personaje {
         x += velocidadX * delta;
         y += velocidadY * delta;
 
+        // Empuje de los golpes enemigos
+        if (empujeX != 0f) {
+            x += empujeX * delta;
+            empujeX *= Math.max(0f, 1f - 7f * delta);
+            if (Math.abs(empujeX) < 10f) {
+                empujeX = 0f;
+            }
+        }
+
         // Aplicar movimiento fluido del dash
         if (dashActivo) {
 
@@ -226,8 +241,8 @@ public class Personaje {
             }
         }
 
-        // Limitar bordes horizontales de pantalla
-        float anchoPantalla = Gdx.graphics.getWidth();
+        // Limitar a los bordes del mapa
+        float anchoPantalla = getLimiteDerecho();
         if (x < 0) {
             x = 0;
         } else if (x + ancho > anchoPantalla) {
@@ -280,6 +295,40 @@ public class Personaje {
             return true;
         }
         return false;
+    }
+
+    /** Empuja al personaje (golpes de enemigos). vy > 0 lo hace saltar un poco. */
+    public void aplicarEmpuje(float vx, float vy) {
+        empujeX = vx;
+        if (vy > 0f) {
+            velocidadY = vy;
+            enSuelo = false;
+        }
+    }
+
+    public boolean esInvulnerable() {
+        return tiempoInvulnerable > 0f;
+    }
+
+    public boolean estaEnSuelo() {
+        return enSuelo;
+    }
+
+    /** El mapa puede ser más ancho que la pantalla. */
+    public void setAnchoMundo(float anchoMundo) {
+        this.anchoMundo = anchoMundo;
+    }
+
+    private float getLimiteDerecho() {
+        return anchoMundo > 0f ? anchoMundo : Gdx.graphics.getWidth();
+    }
+
+    /** Coloca al personaje en una posición (al cambiar de mapa). */
+    public void colocarEn(float nuevoX, float nuevoY) {
+        x = nuevoX;
+        y = nuevoY;
+        velocidadY = 0f;
+        empujeX = 0f;
     }
 
     public boolean estaVivo() {
@@ -343,7 +392,7 @@ public class Personaje {
     
     // Desplazar al personaje sin salir de la pantalla
     public void desplazarHorizontalmente(float destinoX) {
-        float limiteDerecho = Gdx.graphics.getWidth() - ancho;
+        float limiteDerecho = getLimiteDerecho() - ancho;
 
         x = Math.max(0f, Math.min(destinoX, limiteDerecho));
     }

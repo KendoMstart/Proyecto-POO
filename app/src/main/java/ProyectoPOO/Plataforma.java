@@ -9,7 +9,7 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
  */
 public class Plataforma extends ElementoMapa {
 
-    public enum Estilo { PASTO, ARENA, RUNA }
+    public enum Estilo { PASTO, ARENA, RUNA, OBSIDIANA }
 
     public static final float GROSOR = 20f;
 
@@ -72,6 +72,25 @@ public class Plataforma extends ElementoMapa {
                 colgantes(sr, x, y, 18f);
                 sr.setColor(Color.valueOf("f0c987"));
                 sr.rect(x - 2, y + alto - 6, ancho + 4, 6);
+                break;
+
+            case OBSIDIANA:
+                // Roca volcánica con grietas de lava
+                sr.setColor(Color.valueOf("2a1f2e"));
+                sr.rect(x, y, ancho, alto);
+                sr.setColor(Color.valueOf("1a1320"));
+                colgantes(sr, x, y, 24f);
+                sr.setColor(Color.valueOf("6a5478"));
+                sr.rect(x - 3, y + alto - 5, ancho + 6, 5);
+                sr.setColor(Color.valueOf("9a84a8"));
+                sr.rect(x - 3, y + alto - 2, ancho + 6, 2);
+                sr.setColor(Color.valueOf("ff6a2a"));
+                for (float px = x + 14; px < x + ancho - 16; px += 34) {
+                    sr.rect(px, y + 6, 10, 2);
+                    sr.rect(px + 8, y + 8, 2, 5);
+                }
+                sr.setColor(1f, 0.45f, 0.15f, 0.25f);
+                sr.rect(x, y - 3, ancho, 3);
                 break;
 
             case RUNA:

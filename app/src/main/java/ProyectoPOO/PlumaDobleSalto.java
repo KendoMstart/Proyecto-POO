@@ -1,35 +1,23 @@
 package ProyectoPOO;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
+/** Pluma: permite un doble salto durante unos segundos. */
 public class PlumaDobleSalto extends Item {
 
-    private Texture textura;
+    private static final Color BRILLO = Color.valueOf("d38cff");
 
     public PlumaDobleSalto(float x, float y) {
         super(x, y, 30f, 40f);
-
-        // Textura morada temporal para representar la pluma
-        Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixmap.setColor(Color.MAGENTA);
-        pixmap.fill();
-
-        textura = new Texture(pixmap);
-        pixmap.dispose();
     }
 
-    // Dibujar la pluma si todavía no fue recogida
+    // Dibujar el objeto flotando mientras no haya sido recogido
+    @Override
     public void render(SpriteBatch batch) {
-        if (!recogido) {
-            batch.setColor(Color.WHITE);
-            batch.draw(textura, x, y, ancho, alto);
-        }
+        dibujarFlotando(batch, Recursos.iconoPluma(), BRILLO);
     }
 
-    // Activar el doble salto al recoger la pluma
     @Override
     public void recoger(Personaje jugador) {
         if (!recogido) {
@@ -42,9 +30,8 @@ public class PlumaDobleSalto extends Item {
         return recogido;
     }
 
+    // El ícono es compartido (Recursos), no hay nada que liberar
+    @Override
     public void dispose() {
-        if (textura != null) {
-            textura.dispose();
-        }
     }
 }

@@ -1,47 +1,34 @@
 package ProyectoPOO;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
+/** Corazón: recupera una vida (solo si falta alguna). */
 public class CorazonVida extends Item {
 
-    private Texture textura;
+    private static final Color BRILLO = Color.valueOf("ff5a6a");
 
     public CorazonVida(float x, float y) {
         super(x, y, 30f, 30f);
-
-        // Crear una textura roja para el objeto
-        Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixmap.setColor(Color.RED);
-        pixmap.fill();
-
-        textura = new Texture(pixmap);
-        pixmap.dispose();
     }
 
-    // Dibujar el objeto mientras esté disponible
+    // Dibujar el objeto flotando mientras no haya sido recogido
+    @Override
     public void render(SpriteBatch batch) {
-        if (!recogido) {
-            batch.setColor(Color.WHITE);
-            batch.draw(textura, x, y, ancho, alto);
-        }
+        dibujarFlotando(batch, Recursos.iconoCorazon(), BRILLO);
     }
 
-    // Recuperar una vida al recoger el objeto
     @Override
     public void recoger(Personaje jugador) {
-        if (!recogido && jugador.getVidas() < 3) {
+        if (!recogido && jugador.getVidas() < jugador.getVidasMaximas()) {
             jugador.recuperarVida();
             recogido = true;
         }
     }
 
-    // Liberar recursos gráficos
+
+    // El ícono es compartido (Recursos), no hay nada que liberar
+    @Override
     public void dispose() {
-        if (textura != null) {
-            textura.dispose();
-        }
     }
 }

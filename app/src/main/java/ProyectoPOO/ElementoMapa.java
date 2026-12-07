@@ -72,6 +72,10 @@ public abstract class ElementoMapa {
             && p.getY() + p.getAlto() > ey;
     }
 
+    /** Para elementos animados (plataformas móviles). Por defecto no hace nada. */
+    public void actualizar(float delta) {
+    }
+
     /** Dibuja con el ShapeRenderer ya iniciado en modo Filled. */
     public abstract void dibujar(ShapeRenderer sr, float anchoPantalla);
 

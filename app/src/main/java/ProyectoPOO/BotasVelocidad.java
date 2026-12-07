@@ -1,37 +1,23 @@
 package ProyectoPOO;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
+/** Botas de velocidad: correr más rápido durante unos segundos. */
 public class BotasVelocidad extends Item {
 
-    private Texture textura;
-
+    private static final Color BRILLO = Color.valueOf("ffd23f");
 
     public BotasVelocidad(float x, float y) {
-         super(x, y, 35f, 35f);
-
-
-        // Textura amarilla temporal para representar las botas
-        Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-        pixmap.setColor(Color.YELLOW);
-        pixmap.fill();
-
-        textura = new Texture(pixmap);
-        pixmap.dispose();
+        super(x, y, 35f, 35f);
     }
 
-    // Dibujar las botas si no han sido recogidas
+    // Dibujar el objeto flotando mientras no haya sido recogido
+    @Override
     public void render(SpriteBatch batch) {
-        if (!recogido) {
-            batch.setColor(Color.WHITE);
-            batch.draw(textura, x, y, ancho, alto);
-        }
+        dibujarFlotando(batch, Recursos.iconoBotas(), BRILLO);
     }
 
-    // Activar las botas al recogerlas
     @Override
     public void recoger(Personaje jugador) {
         if (!recogido) {
@@ -44,9 +30,8 @@ public class BotasVelocidad extends Item {
         return recogido;
     }
 
+    // El ícono es compartido (Recursos), no hay nada que liberar
+    @Override
     public void dispose() {
-        if (textura != null) {
-            textura.dispose();
-        }
     }
 }
