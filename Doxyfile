@@ -1,0 +1,25 @@
+# Configuración de Doxygen - Integration
+
+PROJECT_NAME           = "Integration"
+PROJECT_BRIEF          = "Videojuego 2D con sistema de dificultad adaptativa"
+PROJECT_NUMBER         = "1.0"
+
+OUTPUT_DIRECTORY       = docs/doxygen
+
+INPUT                  = app/src/main/java app/src/main/scala
+RECURSIVE              = YES
+FILE_PATTERNS          = *.java *.scala
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+
+GENERATE_LATEX         = NO
+SOURCE_BROWSER         = YES
+
+HAVE_DOT               = NO
+OUTPUT_LANGUAGE        = Spanish
+
