@@ -37,7 +37,7 @@ Comprobar el funcionamiento de los principales componentes del videojuego, espec
 **Comando:**
 
 ```powershell
-mvn clean compile
+.\mvnw.cmd clean compile
 ```
 
 **Resultado:** Maven compiló correctamente 59 fuentes Java y 1 fuente Scala.
@@ -54,7 +54,7 @@ BUILD SUCCESS
 **Comando:**
 
 ```powershell
-mvn compile exec:java "-Dexec.mainClass=ProyectoPOO.PruebaReflectionScala"
+.\mvnw.cmd -pl app compile exec:java "-Dexec.mainClass=ProyectoPOO.PruebaReflectionScala"
 ```
 
 **Objetivo:** Simular el rendimiento EXPERTO y comprobar que `SelectorEstrategia` carga `EstrategiaScala` mediante Reflection.
@@ -76,7 +76,7 @@ BUILD SUCCESS
 **Comando:**
 
 ```powershell
-mvn compile exec:java "-Dexec.mainClass=ProyectoPOO.ConexionBD"
+.\mvnw.cmd -pl app compile exec:java "-Dexec.mainClass=ProyectoPOO.ConexionBD"
 ```
 
 **Objetivo:** Comprobar la conexión con SQLite y recuperar las decisiones persistidas en la tabla `decisiones_adaptativas`.
@@ -127,7 +127,7 @@ Las pruebas verifican los tres niveles de rendimiento:
 **Comando utilizado:**
 
 ```powershell
-mvn clean verify
+.\mvnw.cmd clean verify
 ```
 
 **Resultado obtenido:**
@@ -137,7 +137,7 @@ Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
 
-Los resultados automáticos se generaron en `target/surefire-reports/`.
+Los resultados automáticos se generan en `app/target/surefire-reports/`, dentro del módulo Maven `integration-app`.
 
 ## 9. Cobertura de código con JaCoCo
 

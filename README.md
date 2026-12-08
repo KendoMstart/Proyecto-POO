@@ -178,25 +178,25 @@ cd Proyecto-POO
 ### Compilar el proyecto
 
 ```bash
-mvn clean compile
+.\mvnw.cmd clean compile
 ```
 
 ### Ejecutar el videojuego
 
 ```bash
-mvn compile exec:java "-Dexec.mainClass=ProyectoPOO.App"
+.\mvnw.cmd -pl app exec:java "-Dexec.mainClass=ProyectoPOO.App"
 ```
 
 ### Probar Java Reflection y Scala
 
 ```bash
-mvn compile exec:java "-Dexec.mainClass=ProyectoPOO.PruebaReflectionScala"
+.\mvnw.cmd -pl app compile exec:java "-Dexec.mainClass=ProyectoPOO.PruebaReflectionScala"
 ```
 
 ### Consultar los registros SQLite
 
 ```bash
-mvn compile exec:java "-Dexec.mainClass=ProyectoPOO.ConexionBD"
+.\mvnw.cmd -pl app compile exec:java "-Dexec.mainClass=ProyectoPOO.ConexionBD"
 ```
 
 Maven es el sistema principal de compilación utilizado para integrar Java, Scala y SQLite.
@@ -208,7 +208,7 @@ Se implementaron pruebas automatizadas utilizando JUnit 5 y Maven Surefire.
 Para ejecutar las pruebas y generar el reporte de cobertura:
 
 ```bash
-mvn clean verify
+.\mvnw.cmd clean verify
 ```
 
 ### Resultados
