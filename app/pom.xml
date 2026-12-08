@@ -85,10 +85,10 @@
             
             <resources>
                 <resource>
-                    <directory>app/src/main/resources</directory>
+                    <directory>src/main/resources</directory>
                 </resource>
                 <resource>
-                    <directory>app/assets</directory>
+                    <directory>assets</directory>
                 </resource>
             </resources>
 
