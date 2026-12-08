@@ -16,6 +16,7 @@ public class EvaluadorRendimientoTest {
     @Test
     void jugadorNecesitaAyuda() {
         EstadisticasJugador estadisticas = new EstadisticasJugador();
+        
         EvaluadorRendimiento evaluador = new EvaluadorRendimiento();
 
         estadisticas.registrarDanio();

@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS decisiones_adaptativas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    fecha TEXT,
-    rendimiento TEXT,
-    estrategia TEXT,
-    motivo TEXT
+    fecha TEXT NOT NULL,
+    rendimiento TEXT NOT NULL,
+    estrategia TEXT NOT NULL,
+    motivo TEXT NOT NULL
 );
