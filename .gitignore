@@ -23,5 +23,8 @@ registro_decisiones.json
 
 # Archivos de errores generados por Java
 hs_err_pid*.log
+
 # Documentacion generada por Doxygen
 docs/doxygen/
+
+app/target/
