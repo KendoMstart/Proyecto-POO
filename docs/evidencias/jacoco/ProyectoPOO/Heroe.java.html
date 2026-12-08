@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Heroe.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Heroe.java</span></div><h1>Heroe.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+
+/**
+ * Héroe jugable con animaciones procedurales (no necesita spritesheets):
+ * respiración al estar quieto, rebote y inclinación al caminar/correr,
+ * estirar/aplastar al saltar y aterrizar, embestida al atacar, aura al usar
+ * la habilidad especial y sombra bajo los pies.
+ *
+ * POO: Guerrero, Mago y Arquero heredan de esta clase y solo cambian
+ * sus rasgos (protected) para verse y moverse distinto.
+ */
+public class Heroe extends Personaje {
+
+    // ----- Rasgos propios de cada héroe (los ajustan PRS1, PRS2, PRS3) -----
+<span class="nc" id="L21">    protected String nombreClase = &quot;Héroe&quot;;</span>
+<span class="nc" id="L22">    protected Color colorAura = Color.WHITE;</span>
+<span class="nc" id="L23">    protected float amplitudRespiracion = 0.02f; // cuánto &quot;late&quot; el cuerpo quieto</span>
+<span class="nc" id="L24">    protected float rebotePaso = 4f;             // px que sube en cada paso</span>
+<span class="nc" id="L25">    protected float inclinacionCorrer = 6f;      // grados hacia delante al correr</span>
+<span class="nc" id="L26">    protected float levitacion = 0f;             // px que flota quieto (Mago)</span>
+<span class="nc" id="L27">    protected float embestidaAtaque = 10f;       // px que se lanza al atacar</span>
+<span class="nc" id="L28">    protected int cantidadChispas = 0;           // partículas que lo rodean (Mago)</span>
+
+    // ----- Estado de animación -----
+    private static final float DURACION_ATAQUE = 0.18f;
+    private static final float DURACION_ESPECIAL = 0.35f;
+    private static final float DURACION_ATERRIZAJE = 0.12f;
+
+<span class="nc" id="L35">    private float reloj = 0f;</span>
+<span class="nc" id="L36">    private float tiempoAtaque = 0f;</span>
+<span class="nc" id="L37">    private float tiempoEspecial = 0f;</span>
+<span class="nc" id="L38">    private float tiempoAterrizaje = 0f;</span>
+<span class="nc" id="L39">    private boolean estabaEnSuelo = true;</span>
+
+    private final Texture texturaPixel;
+    private final Texture texturaBrillo;
+
+    public Heroe(float x, float y, float ancho, float alto,
+                 String archivoSelector, String archivoDerecha, String archivoIzquierda,
+                 Color colorTint) {
+<span class="nc" id="L47">        super(x, y, ancho, alto, archivoSelector, archivoDerecha, archivoIzquierda, colorTint);</span>
+<span class="nc" id="L48">        texturaPixel = crearPixel();</span>
+<span class="nc" id="L49">        texturaBrillo = crearBrillo(64);</span>
+<span class="nc" id="L50">    }</span>
+
+    public String getNombreClase() {
+<span class="nc" id="L53">        return nombreClase;</span>
+    }
+
+    /** Llamar cuando el héroe realmente lanza su ataque básico. */
+    public void animarAtaque() {
+<span class="nc" id="L58">        tiempoAtaque = DURACION_ATAQUE;</span>
+<span class="nc" id="L59">    }</span>
+
+    /** Llamar cuando el héroe realmente usa su habilidad especial. */
+    public void animarEspecial() {
+<span class="nc" id="L63">        tiempoEspecial = DURACION_ESPECIAL;</span>
+<span class="nc" id="L64">    }</span>
+
+    // ------------------------------------------------------------------
+    // Dibujo con animación
+    // ------------------------------------------------------------------
+    @Override
+    public void render(SpriteBatch batch) {
+<span class="nc" id="L71">        float dt = Math.min(Gdx.graphics.getDeltaTime(), 1f / 30f);</span>
+<span class="nc" id="L72">        actualizarAnimacion(dt);</span>
+
+<span class="nc bnc" id="L74" title="All 2 branches missed.">        Texture sprite = mirandoDerecha ? texturaDerecha : texturaIzquierda;</span>
+<span class="nc bnc" id="L75" title="All 2 branches missed.">        float dir = mirandoDerecha ? 1f : -1f;</span>
+
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        boolean enAire = !enSuelo;</span>
+<span class="nc bnc" id="L78" title="All 4 branches missed.">        boolean caminando = enSuelo &amp;&amp; Math.abs(velocidadX) &gt; 1f;</span>
+<span class="nc bnc" id="L79" title="All 4 branches missed.">        boolean corriendo = caminando &amp;&amp; Math.abs(velocidadX) &gt; velocidadCaminar + 1f;</span>
+
+<span class="nc" id="L81">        float offsetX = 0f;</span>
+<span class="nc" id="L82">        float offsetY = 0f;</span>
+<span class="nc" id="L83">        float escalaX = 1f;</span>
+<span class="nc" id="L84">        float escalaY = 1f;</span>
+<span class="nc" id="L85">        float rotacion = 0f;</span>
+
+<span class="nc bnc" id="L87" title="All 2 branches missed.">        if (enAire) {</span>
+            // Estirar al subir, achatar un poco al caer
+<span class="nc bnc" id="L89" title="All 2 branches missed.">            if (velocidadY &gt; 0f) {</span>
+<span class="nc" id="L90">                escalaX = 0.94f;</span>
+<span class="nc" id="L91">                escalaY = 1.08f;</span>
+            } else {
+<span class="nc" id="L93">                escalaX = 1.04f;</span>
+<span class="nc" id="L94">                escalaY = 0.96f;</span>
+            }
+<span class="nc" id="L96">            rotacion = -dir * 3f;</span>
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        } else if (caminando) {</span>
+<span class="nc bnc" id="L98" title="All 2 branches missed.">            float fase = reloj * (corriendo ? 18f : 11f);</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">            offsetY = Math.abs((float) Math.sin(fase)) * (corriendo ? rebotePaso * 1.5f : rebotePaso);</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">            rotacion = -dir * (corriendo ? inclinacionCorrer : inclinacionCorrer * 0.35f)</span>
+<span class="nc" id="L101">                     + (float) Math.sin(fase) * 2.5f;</span>
+<span class="nc" id="L102">        } else {</span>
+            // Quieto: respirar (y levitar si es el Mago)
+<span class="nc" id="L104">            float latido = (float) Math.sin(reloj * 2.5f);</span>
+<span class="nc" id="L105">            escalaY = 1f + amplitudRespiracion * latido;</span>
+<span class="nc" id="L106">            escalaX = 1f - amplitudRespiracion * 0.5f * latido;</span>
+<span class="nc" id="L107">            offsetY = levitacion * (1f + (float) Math.sin(reloj * 3f)) * 0.5f;</span>
+        }
+
+        // Aplastamiento al aterrizar
+<span class="nc bnc" id="L111" title="All 2 branches missed.">        if (tiempoAterrizaje &gt; 0f) {</span>
+<span class="nc" id="L112">            float k = tiempoAterrizaje / DURACION_ATERRIZAJE;</span>
+<span class="nc" id="L113">            escalaY *= 1f - 0.15f * k;</span>
+<span class="nc" id="L114">            escalaX *= 1f + 0.10f * k;</span>
+        }
+
+        // Embestida del ataque básico
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        if (tiempoAtaque &gt; 0f) {</span>
+<span class="nc" id="L119">            float p = 1f - tiempoAtaque / DURACION_ATAQUE;</span>
+<span class="nc" id="L120">            float onda = (float) Math.sin(p * Math.PI);</span>
+<span class="nc" id="L121">            offsetX += dir * embestidaAtaque * onda;</span>
+<span class="nc" id="L122">            rotacion += -dir * 12f * onda;</span>
+        }
+
+        // Pulso de la habilidad especial
+<span class="nc" id="L126">        float pulso = 0f;</span>
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        if (tiempoEspecial &gt; 0f) {</span>
+<span class="nc" id="L128">            float p = 1f - tiempoEspecial / DURACION_ESPECIAL;</span>
+<span class="nc" id="L129">            pulso = (float) Math.sin(p * Math.PI);</span>
+<span class="nc" id="L130">            escalaX *= 1f + 0.10f * pulso;</span>
+<span class="nc" id="L131">            escalaY *= 1f + 0.10f * pulso;</span>
+        }
+
+<span class="nc" id="L134">        float alpha = 1f;</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        if (tiempoInvulnerable &gt; 0f) {</span>
+<span class="nc bnc" id="L136" title="All 2 branches missed.">            alpha = ((int) (reloj * 16f) % 2 == 0) ? 0.35f : 0.7f; // parpadeo al ser golpeado</span>
+        }
+
+<span class="nc" id="L139">        float centroX = x + ancho / 2f;</span>
+
+        // Sombra bajo los pies (solo en el suelo o sobre una plataforma)
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        if (enSuelo) {</span>
+<span class="nc" id="L143">            batch.setColor(0f, 0f, 0f, 0.35f);</span>
+<span class="nc" id="L144">            float anchoSombra = ancho * (1.1f - offsetY * 0.02f);</span>
+<span class="nc" id="L145">            batch.draw(texturaBrillo, centroX - anchoSombra / 2f, y - 5f, anchoSombra, 10f);</span>
+        }
+
+        // Aura de la habilidad especial
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        if (pulso &gt; 0f) {</span>
+<span class="nc" id="L150">            float radio = (ancho + alto) * 0.55f * (0.8f + 0.5f * pulso);</span>
+<span class="nc" id="L151">            batch.setColor(colorAura.r, colorAura.g, colorAura.b, 0.55f * pulso);</span>
+<span class="nc" id="L152">            batch.draw(texturaBrillo, centroX - radio, y + alto / 2f - radio, radio * 2f, radio * 2f);</span>
+        }
+
+        // Cuerpo del héroe (origen en los pies, centrado)
+<span class="nc" id="L156">        batch.setColor(colorTint.r, colorTint.g, colorTint.b, alpha);</span>
+<span class="nc" id="L157">        batch.draw(sprite,</span>
+            x + offsetX, y + offsetY,
+            ancho / 2f, 0f,
+            ancho, alto,
+            escalaX, escalaY,
+            rotacion,
+<span class="nc" id="L163">            0, 0, sprite.getWidth(), sprite.getHeight(),</span>
+            false, false);
+
+        // Chispas mágicas orbitando
+<span class="nc bnc" id="L167" title="All 2 branches missed.">        for (int i = 0; i &lt; cantidadChispas; i++) {</span>
+<span class="nc" id="L168">            float ang = reloj * 1.6f + i * (float) (2 * Math.PI / cantidadChispas);</span>
+<span class="nc" id="L169">            float cx = centroX + (float) Math.cos(ang) * ancho * 0.75f;</span>
+<span class="nc" id="L170">            float cy = y + alto * 0.55f + (float) Math.sin(ang * 1.3f) * alto * 0.40f;</span>
+<span class="nc" id="L171">            float brillo = 0.5f + 0.5f * (float) Math.sin(reloj * 6f + i);</span>
+<span class="nc" id="L172">            batch.setColor(colorAura.r, colorAura.g, colorAura.b, 0.35f + 0.5f * brillo);</span>
+<span class="nc" id="L173">            batch.draw(texturaPixel, cx - 2f, cy - 2f, 4f, 4f);</span>
+        }
+
+<span class="nc" id="L176">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L177">    }</span>
+
+    private void actualizarAnimacion(float dt) {
+<span class="nc" id="L180">        reloj += dt;</span>
+<span class="nc" id="L181">        tiempoAtaque = Math.max(0f, tiempoAtaque - dt);</span>
+<span class="nc" id="L182">        tiempoEspecial = Math.max(0f, tiempoEspecial - dt);</span>
+<span class="nc" id="L183">        tiempoAterrizaje = Math.max(0f, tiempoAterrizaje - dt);</span>
+
+        // Detectar el instante en que toca el suelo
+<span class="nc bnc" id="L186" title="All 4 branches missed.">        if (enSuelo &amp;&amp; !estabaEnSuelo) {</span>
+<span class="nc" id="L187">            tiempoAterrizaje = DURACION_ATERRIZAJE;</span>
+        }
+<span class="nc" id="L189">        estabaEnSuelo = enSuelo;</span>
+<span class="nc" id="L190">    }</span>
+
+    // ------------------------------------------------------------------
+    // Texturas generadas por código (no hacen falta archivos nuevos)
+    // ------------------------------------------------------------------
+    private static Texture crearPixel() {
+<span class="nc" id="L196">        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L197">        pm.setColor(Color.WHITE);</span>
+<span class="nc" id="L198">        pm.fill();</span>
+<span class="nc" id="L199">        Texture t = new Texture(pm);</span>
+<span class="nc" id="L200">        pm.dispose();</span>
+<span class="nc" id="L201">        return t;</span>
+    }
+
+    /** Círculo con borde suave: sirve de sombra, aura y brillo. */
+    private static Texture crearBrillo(int tam) {
+<span class="nc" id="L206">        Pixmap pm = new Pixmap(tam, tam, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L207">        float c = (tam - 1) / 2f;</span>
+<span class="nc bnc" id="L208" title="All 2 branches missed.">        for (int py = 0; py &lt; tam; py++) {</span>
+<span class="nc bnc" id="L209" title="All 2 branches missed.">            for (int px = 0; px &lt; tam; px++) {</span>
+<span class="nc" id="L210">                float d = (float) Math.sqrt((px - c) * (px - c) + (py - c) * (py - c)) / c;</span>
+<span class="nc" id="L211">                float a = Math.max(0f, 1f - d);</span>
+<span class="nc" id="L212">                pm.setColor(1f, 1f, 1f, a * a);</span>
+<span class="nc" id="L213">                pm.drawPixel(px, py);</span>
+            }
+        }
+<span class="nc" id="L216">        Texture t = new Texture(pm);</span>
+<span class="nc" id="L217">        pm.dispose();</span>
+<span class="nc" id="L218">        t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);</span>
+<span class="nc" id="L219">        return t;</span>
+    }
+
+    @Override
+    public void dispose() {
+<span class="nc" id="L224">        super.dispose();</span>
+<span class="nc bnc" id="L225" title="All 2 branches missed.">        if (texturaPixel != null) {</span>
+<span class="nc" id="L226">            texturaPixel.dispose();</span>
+        }
+<span class="nc bnc" id="L228" title="All 2 branches missed.">        if (texturaBrillo != null) {</span>
+<span class="nc" id="L229">            texturaBrillo.dispose();</span>
+        }
+<span class="nc" id="L231">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

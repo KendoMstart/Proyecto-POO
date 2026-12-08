@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnemigoCuerpoACuerpo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">EnemigoCuerpoACuerpo.java</span></div><h1>EnemigoCuerpoACuerpo.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Enemigo cuerpo a cuerpo: patrulla su zona, persigue al jugador cuando lo ve
+ * y lanza un golpe con su arma. Antes de golpear levanta el arma (aviso)
+ * para que el jugador pueda reaccionar.
+ */
+public class EnemigoCuerpoACuerpo extends Enemigo {
+
+<span class="nc" id="L14">    private enum Estado { PATRULLA, PERSEGUIR, PREPARAR, ATACAR, RECUPERAR }</span>
+
+    private static final float U = 4f;                 // tamaño de un &quot;pixel&quot; del dibujo
+    private static final float VEL_PATRULLA = 65f;
+    private static final float VEL_PERSECUCION = 150f;
+    private static final float RANGO_VISION = 340f;
+    private static final float RANGO_ATAQUE = 62f;
+    private static final float T_PREPARAR = 0.45f;
+    private static final float T_ATACAR = 0.16f;
+    private static final float T_RECUPERAR = 0.6f;
+    private static final float ALCANCE_GOLPE = 42f;
+
+<span class="nc" id="L26">    private Estado estado = Estado.PATRULLA;</span>
+<span class="nc" id="L27">    private float tiempoEstado = 0f;</span>
+<span class="nc" id="L28">    private float pausaPatrulla = 0f;</span>
+<span class="nc" id="L29">    private boolean golpeAplicado = false;</span>
+<span class="nc" id="L30">    private float alerta = 0f;          // &quot;!&quot; sobre la cabeza</span>
+<span class="nc" id="L31">    private boolean moviendose = false;</span>
+
+    public EnemigoCuerpoACuerpo(float x, float suelo, float limiteIzq, float limiteDer, PaletaEnemigo paleta) {
+<span class="nc" id="L34">        super(x, suelo, 11 * U, 15 * U, limiteIzq, limiteDer, 4, paleta);</span>
+<span class="nc" id="L35">        mirandoDerecha = MathUtils.randomBoolean();</span>
+<span class="nc" id="L36">    }</span>
+
+    @Override
+    protected void actualizarIA(float delta, Personaje p, Combate c) {
+<span class="nc" id="L40">        tiempoEstado += delta;</span>
+<span class="nc" id="L41">        alerta = Math.max(0f, alerta - delta);</span>
+<span class="nc" id="L42">        moviendose = false;</span>
+
+<span class="nc" id="L44">        float dx = distanciaX(p);</span>
+<span class="nc bnc" id="L45" title="All 4 branches missed.">        boolean loVe = esperaInicial &lt;= 0f &amp;&amp; p.estaVivo()</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">            &amp;&amp; Math.abs(dx) &lt; RANGO_VISION</span>
+<span class="nc bnc" id="L47" title="All 2 branches missed.">            &amp;&amp; jugadorAMiAltura(p, 40f, 120f);</span>
+
+<span class="nc bnc" id="L49" title="All 6 branches missed.">        switch (estado) {</span>
+            case PATRULLA:
+<span class="nc bnc" id="L51" title="All 2 branches missed.">                if (loVe) {</span>
+<span class="nc" id="L52">                    cambiar(Estado.PERSEGUIR);</span>
+<span class="nc" id="L53">                    alerta = 0.7f;</span>
+<span class="nc" id="L54">                    break;</span>
+                }
+<span class="nc" id="L56">                patrullar(delta);</span>
+<span class="nc" id="L57">                break;</span>
+
+            case PERSEGUIR:
+<span class="nc bnc" id="L60" title="All 2 branches missed.">                if (!loVe) {</span>
+<span class="nc" id="L61">                    cambiar(Estado.PATRULLA);</span>
+<span class="nc" id="L62">                    break;</span>
+                }
+<span class="nc bnc" id="L64" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">                if (Math.abs(dx) &lt;= RANGO_ATAQUE) {</span>
+<span class="nc" id="L66">                    cambiar(Estado.PREPARAR);</span>
+                } else {
+<span class="nc" id="L68">                    float antes = x;</span>
+<span class="nc" id="L69">                    x += Math.signum(dx) * VEL_PERSECUCION * delta;</span>
+<span class="nc" id="L70">                    limitarAZona();</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">                    moviendose = Math.abs(x - antes) &gt; 0.01f;</span>
+                }
+<span class="nc" id="L73">                break;</span>
+
+            case PREPARAR:
+<span class="nc bnc" id="L76" title="All 2 branches missed.">                if (tiempoEstado &gt;= T_PREPARAR) {</span>
+<span class="nc" id="L77">                    cambiar(Estado.ATACAR);</span>
+<span class="nc" id="L78">                    golpeAplicado = false;</span>
+<span class="nc" id="L79">                    c.sonar(&quot;enemigo_ataque&quot;, centroX(), 0.7f);</span>
+<span class="nc" id="L80">                    c.efectos.polvo(mundoX(ancho * 0.8f), suelo, 4, Color.valueOf(&quot;b8a890&quot;));</span>
+                }
+                break;
+
+            case ATACAR:
+<span class="nc bnc" id="L85" title="All 2 branches missed.">                if (!golpeAplicado) {</span>
+<span class="nc bnc" id="L86" title="All 2 branches missed.">                    float hx = mirandoDerecha ? x + ancho * 0.5f : x - ALCANCE_GOLPE;</span>
+<span class="nc" id="L87">                    float hw = ancho * 0.5f + ALCANCE_GOLPE;</span>
+<span class="nc bnc" id="L88" title="All 4 branches missed.">                    boolean toca = p.getX() &lt; hx + hw &amp;&amp; p.getX() + p.getAncho() &gt; hx</span>
+<span class="nc bnc" id="L89" title="All 4 branches missed.">                        &amp;&amp; p.getY() &lt; y + alto &amp;&amp; p.getY() + p.getAlto() &gt; y;</span>
+<span class="nc bnc" id="L90" title="All 2 branches missed.">                    if (toca) {</span>
+<span class="nc" id="L91">                        c.herirJugador(p, centroX(), 420f);</span>
+<span class="nc" id="L92">                        golpeAplicado = true;</span>
+                    }
+                }
+<span class="nc bnc" id="L95" title="All 2 branches missed.">                if (tiempoEstado &gt;= T_ATACAR) {</span>
+<span class="nc" id="L96">                    cambiar(Estado.RECUPERAR);</span>
+                }
+                break;
+
+            case RECUPERAR:
+<span class="nc bnc" id="L101" title="All 2 branches missed.">                if (tiempoEstado &gt;= T_RECUPERAR) {</span>
+<span class="nc bnc" id="L102" title="All 2 branches missed.">                    cambiar(loVe ? Estado.PERSEGUIR : Estado.PATRULLA);</span>
+                }
+                break;
+        }
+<span class="nc" id="L106">    }</span>
+
+    private void patrullar(float delta) {
+<span class="nc bnc" id="L109" title="All 2 branches missed.">        if (pausaPatrulla &gt; 0f) {</span>
+<span class="nc" id="L110">            pausaPatrulla -= delta;</span>
+<span class="nc" id="L111">            return;</span>
+        }
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        float dir = mirandoDerecha ? 1f : -1f;</span>
+<span class="nc" id="L114">        x += dir * VEL_PATRULLA * delta;</span>
+<span class="nc" id="L115">        moviendose = true;</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (x &lt;= limiteIzq) {</span>
+<span class="nc" id="L117">            x = limiteIzq;</span>
+<span class="nc" id="L118">            mirandoDerecha = true;</span>
+<span class="nc" id="L119">            pausaPatrulla = 0.8f;</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        } else if (x + ancho &gt;= limiteDer) {</span>
+<span class="nc" id="L121">            x = limiteDer - ancho;</span>
+<span class="nc" id="L122">            mirandoDerecha = false;</span>
+<span class="nc" id="L123">            pausaPatrulla = 0.8f;</span>
+        }
+<span class="nc" id="L125">    }</span>
+
+    private void cambiar(Estado nuevo) {
+<span class="nc" id="L128">        estado = nuevo;</span>
+<span class="nc" id="L129">        tiempoEstado = 0f;</span>
+<span class="nc" id="L130">    }</span>
+
+    @Override
+    protected void alRecibirGolpe() {
+<span class="nc" id="L134">        super.alRecibirGolpe();</span>
+        // Un golpe interrumpe la preparación del ataque
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        if (estado == Estado.PREPARAR) {</span>
+<span class="nc" id="L137">            cambiar(Estado.RECUPERAR);</span>
+<span class="nc" id="L138">            tiempoEstado = T_RECUPERAR * 0.4f;</span>
+        }
+<span class="nc" id="L140">    }</span>
+
+    // ------------------------------------------------------------------
+    // Dibujo pixel-art (11 x 15 &quot;pixeles&quot; de 4 px)
+    // ------------------------------------------------------------------
+    @Override
+    protected void dibujarCuerpo(ShapeRenderer sr, float a) {
+<span class="nc" id="L147">        String tipo = paleta.nombreCuerpoACuerpo;</span>
+<span class="nc bnc" id="L148" title="All 4 branches missed.">        float fase = moviendose ? MathUtils.sin(reloj * (estado == Estado.PERSEGUIR ? 14f : 9f)) : 0f;</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        float rebote = moviendose ? Math.abs(fase) * 2f : MathUtils.sin(reloj * 3f) * 1f;</span>
+
+        // Inclinación del cuerpo según el ataque
+<span class="nc" id="L152">        float lean = 0f;</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">        if (estado == Estado.PREPARAR) {</span>
+<span class="nc" id="L154">            lean = -U * 0.75f;</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        } else if (estado == Estado.ATACAR) {</span>
+<span class="nc" id="L156">            lean = U;</span>
+        }
+
+        // --- Piernas ---
+<span class="nc" id="L160">        float piernaAtras = Math.max(0f, fase) * U;</span>
+<span class="nc" id="L161">        float piernaFrente = Math.max(0f, -fase) * U;</span>
+<span class="nc" id="L162">        colorOscuro(sr, paleta.ropaOscura, 1f, a);</span>
+<span class="nc" id="L163">        rectLocal(sr, 2 * U, piernaAtras, 3 * U, 4 * U);</span>
+<span class="nc" id="L164">        rectLocal(sr, 6 * U, piernaFrente, 3 * U, 4 * U);</span>
+<span class="nc" id="L165">        colorOscuro(sr, paleta.ropaOscura, 0.55f, a);</span>
+<span class="nc" id="L166">        rectLocal(sr, 2 * U, piernaAtras, 3 * U, U);</span>
+<span class="nc" id="L167">        rectLocal(sr, 6 * U, piernaFrente, 3.5f * U, U);</span>
+
+<span class="nc" id="L169">        float by = 4 * U + rebote;</span>
+
+        // --- Brazo trasero ---
+<span class="nc" id="L172">        colorOscuro(sr, paleta.piel, 0.7f, a);</span>
+<span class="nc" id="L173">        rectLocal(sr, 1 * U + lean, by + 1.5f * U, 2 * U, 4 * U);</span>
+
+        // --- Torso ---
+<span class="nc" id="L176">        color(sr, paleta.ropa, a);</span>
+<span class="nc" id="L177">        rectLocal(sr, 2 * U + lean, by, 7 * U, 6 * U);</span>
+<span class="nc" id="L178">        colorOscuro(sr, paleta.ropa, 0.75f, a);</span>
+<span class="nc" id="L179">        rectLocal(sr, 2 * U + lean, by, 1.5f * U, 6 * U);</span>
+<span class="nc" id="L180">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L181">        rectLocal(sr, 2 * U + lean, by + 0.5f * U, 7 * U, U);</span>
+<span class="nc" id="L182">        colorOscuro(sr, paleta.acento, 1.3f, a);</span>
+<span class="nc" id="L183">        rectLocal(sr, 5 * U + lean, by + 0.5f * U, U, U);</span>
+
+<span class="nc bnc" id="L185" title="All 2 branches missed.">        if (tipo.equals(&quot;Esqueleto&quot;)) {            // costillas</span>
+<span class="nc" id="L186">            color(sr, paleta.piel, a);</span>
+<span class="nc bnc" id="L187" title="All 2 branches missed.">            for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L188">                rectLocal(sr, 3.5f * U + lean, by + (2.2f + i * 1.2f) * U, 4 * U, 0.5f * U);</span>
+            }
+<span class="nc" id="L190">            rectLocal(sr, 5.2f * U + lean, by + 1.8f * U, 0.6f * U, 4 * U);</span>
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        } else if (tipo.equals(&quot;Momia&quot;)) {         // vendas</span>
+<span class="nc" id="L192">            colorOscuro(sr, paleta.ropa, 0.8f, a);</span>
+<span class="nc" id="L193">            rectLocal(sr, 2 * U + lean, by + 2.5f * U, 7 * U, 0.5f * U);</span>
+<span class="nc" id="L194">            rectLocal(sr, 2 * U + lean, by + 4.2f * U, 7 * U, 0.5f * U);</span>
+        } else {                                    // chaleco de cuero
+<span class="nc" id="L196">            colorOscuro(sr, paleta.ropa, 1.25f, a);</span>
+<span class="nc" id="L197">            rectLocal(sr, 6.5f * U + lean, by + 2f * U, 2.5f * U, 4 * U);</span>
+        }
+
+        // --- Cabeza ---
+<span class="nc" id="L201">        float hy = by + 6 * U;</span>
+<span class="nc" id="L202">        float hx = 2 * U + lean;</span>
+<span class="nc" id="L203">        color(sr, paleta.piel, a);</span>
+<span class="nc" id="L204">        rectLocal(sr, hx, hy, 7 * U, 5 * U);</span>
+<span class="nc" id="L205">        colorOscuro(sr, paleta.piel, 0.78f, a);</span>
+<span class="nc" id="L206">        rectLocal(sr, hx, hy, 1.5f * U, 5 * U);</span>
+<span class="nc" id="L207">        rectLocal(sr, hx, hy, 7 * U, 0.75f * U);</span>
+
+<span class="nc bnc" id="L209" title="All 2 branches missed.">        if (tipo.equals(&quot;Trasgo&quot;)) {</span>
+            // Orejas puntiagudas y casco de cuero
+<span class="nc" id="L211">            color(sr, paleta.piel, a);</span>
+<span class="nc" id="L212">            rectLocal(sr, hx - U, hy + 2.5f * U, U, 1.5f * U);</span>
+<span class="nc" id="L213">            rectLocal(sr, hx - 2 * U, hy + 3.5f * U, U, U);</span>
+<span class="nc" id="L214">            colorOscuro(sr, paleta.ropa, 0.9f, a);</span>
+<span class="nc" id="L215">            rectLocal(sr, hx - 0.5f * U, hy + 4 * U, 8 * U, 1.5f * U);</span>
+            // Colmillo
+<span class="nc" id="L217">            color(sr, Color.WHITE, a);</span>
+<span class="nc" id="L218">            rectLocal(sr, hx + 5.5f * U, hy + 0.75f * U, 0.75f * U, 0.75f * U);</span>
+<span class="nc bnc" id="L219" title="All 2 branches missed.">        } else if (tipo.equals(&quot;Momia&quot;)) {</span>
+<span class="nc" id="L220">            colorOscuro(sr, paleta.piel, 0.82f, a);</span>
+<span class="nc" id="L221">            rectLocal(sr, hx, hy + 1.6f * U, 7 * U, 0.5f * U);</span>
+<span class="nc" id="L222">            rectLocal(sr, hx, hy + 3.6f * U, 7 * U, 0.5f * U);</span>
+<span class="nc" id="L223">            color(sr, paleta.acento, a);                       // pañuelo rojo</span>
+<span class="nc" id="L224">            rectLocal(sr, hx - U, hy - 0.5f * U, 8 * U, U);</span>
+<span class="nc" id="L225">            rectLocal(sr, hx - 2 * U, hy - 1.5f * U, 1.5f * U, 1.5f * U);</span>
+<span class="nc bnc" id="L226" title="All 2 branches missed.">        } else if (tipo.equals(&quot;Esqueleto&quot;)) {</span>
+<span class="nc" id="L227">            colorOscuro(sr, paleta.piel, 0.5f, a);              // mandíbula</span>
+<span class="nc" id="L228">            rectLocal(sr, hx + 3.5f * U, hy + 0.75f * U, 3 * U, 0.5f * U);</span>
+<span class="nc" id="L229">            color(sr, paleta.ropa, a);                         // casco</span>
+<span class="nc" id="L230">            rectLocal(sr, hx - 0.5f * U, hy + 4 * U, 8 * U, 1.5f * U);</span>
+<span class="nc" id="L231">            color(sr, paleta.acento, a);</span>
+<span class="nc" id="L232">            rectLocal(sr, hx + 3 * U, hy + 5.5f * U, U, U);</span>
+        }
+
+        // Ojos brillantes (mirando hacia delante)
+<span class="nc" id="L236">        float ojoY = hy + 2.3f * U;</span>
+<span class="nc" id="L237">        colorDirecto(sr, paleta.ojos.r, paleta.ojos.g, paleta.ojos.b, 0.35f * a);</span>
+<span class="nc" id="L238">        rectLocal(sr, hx + 3.5f * U, ojoY - 0.5f * U, 4 * U, 2 * U);</span>
+<span class="nc" id="L239">        color(sr, paleta.ojos, a);</span>
+<span class="nc" id="L240">        rectLocal(sr, hx + 4 * U, ojoY, U, U);</span>
+<span class="nc" id="L241">        rectLocal(sr, hx + 6 * U, ojoY, U, U);</span>
+
+        // --- Arma ---
+<span class="nc" id="L244">        float angulo = anguloArma();</span>
+<span class="nc" id="L245">        float pivX = 8.5f * U + lean;</span>
+<span class="nc" id="L246">        float pivY = by + 2.5f * U;</span>
+<span class="nc bnc" id="L247" title="All 2 branches missed.">        if (estado == Estado.ATACAR) {</span>
+<span class="nc" id="L248">            dibujarEstela(sr, pivX, pivY, a);</span>
+        }
+<span class="nc" id="L250">        dibujarArma(sr, tipo, pivX, pivY, angulo, a);</span>
+
+        // --- Brazo delantero ---
+<span class="nc" id="L253">        color(sr, paleta.piel, a);</span>
+<span class="nc" id="L254">        rectLocal(sr, 7 * U + lean, by + 1.5f * U, 2.5f * U, 3.5f * U);</span>
+
+        // &quot;!&quot; de alerta
+<span class="nc bnc" id="L257" title="All 2 branches missed.">        if (alerta &gt; 0f) {</span>
+<span class="nc" id="L258">            float ay = y + alto + 18f + (0.7f - alerta) * 10f;</span>
+<span class="nc" id="L259">            float ax = centroX() - 3f;</span>
+<span class="nc" id="L260">            colorDirecto(sr, 0f, 0f, 0f, a);</span>
+<span class="nc" id="L261">            sr.rect(ax - 3f, ay - 3f, 12f, 26f);</span>
+<span class="nc" id="L262">            colorDirecto(sr, 1f, 0.25f, 0.2f, a);</span>
+<span class="nc" id="L263">            sr.rect(ax, ay + 7f, 6f, 13f);</span>
+<span class="nc" id="L264">            sr.rect(ax, ay, 6f, 4f);</span>
+        }
+<span class="nc" id="L266">    }</span>
+
+    private float anguloArma() {
+<span class="nc bnc" id="L269" title="All 4 branches missed.">        switch (estado) {</span>
+            case PREPARAR: {
+<span class="nc" id="L271">                float k = Math.min(1f, tiempoEstado / T_PREPARAR);</span>
+<span class="nc bnc" id="L272" title="All 2 branches missed.">                float temblor = k &gt; 0.6f ? MathUtils.sin(reloj * 60f) * 4f : 0f;</span>
+<span class="nc" id="L273">                return MathUtils.lerp(-25f, 120f, k) + temblor;</span>
+            }
+            case ATACAR: {
+<span class="nc" id="L276">                float k = Math.min(1f, tiempoEstado / T_ATACAR);</span>
+<span class="nc" id="L277">                return MathUtils.lerp(120f, -100f, k);</span>
+            }
+            case RECUPERAR: {
+<span class="nc" id="L280">                float k = Math.min(1f, tiempoEstado / T_RECUPERAR);</span>
+<span class="nc" id="L281">                return MathUtils.lerp(-100f, -25f, k * k);</span>
+            }
+            default:
+<span class="nc" id="L284">                return -25f + MathUtils.sin(reloj * 3f) * 4f;</span>
+        }
+    }
+
+    private void dibujarArma(ShapeRenderer sr, String tipo, float pivX, float pivY, float ang, float a) {
+<span class="nc bnc" id="L289" title="All 2 branches missed.">        if (tipo.equals(&quot;Trasgo&quot;)) {</span>
+            // Garrote de madera con clavos
+<span class="nc" id="L291">            colorOscuro(sr, paleta.arma, 0.7f, a);</span>
+<span class="nc" id="L292">            rectGiradoLocal(sr, pivX, pivY, 1.4f * U, -U, 5 * U, ang);</span>
+<span class="nc" id="L293">            color(sr, paleta.arma, a);</span>
+<span class="nc" id="L294">            rectGiradoLocal(sr, pivX, pivY, 2.8f * U, 4 * U, 5 * U, ang);</span>
+<span class="nc" id="L295">            colorOscuro(sr, paleta.arma, 1.25f, a);</span>
+<span class="nc" id="L296">            rectGiradoLocal(sr, pivX, pivY, 0.8f * U, 4.5f * U, 4 * U, ang);</span>
+<span class="nc" id="L297">            color(sr, Color.LIGHT_GRAY, a);</span>
+<span class="nc" id="L298">            rectGiradoLocal(sr, pivX, pivY, 4.2f * U, 6 * U, 0.7f * U, ang);</span>
+<span class="nc" id="L299">            rectGiradoLocal(sr, pivX, pivY, 4.2f * U, 7.8f * U, 0.7f * U, ang);</span>
+        } else {
+            // Hoja de metal con empuñadura
+<span class="nc" id="L302">            colorOscuro(sr, paleta.acento, 0.6f, a);</span>
+<span class="nc" id="L303">            rectGiradoLocal(sr, pivX, pivY, 1.1f * U, -U, 2.2f * U, ang);</span>
+<span class="nc" id="L304">            color(sr, paleta.acento, a);</span>
+<span class="nc" id="L305">            rectGiradoLocal(sr, pivX, pivY, 3.6f * U, 1.1f * U, 0.9f * U, ang);</span>
+<span class="nc" id="L306">            color(sr, paleta.arma, a);</span>
+<span class="nc" id="L307">            rectGiradoLocal(sr, pivX, pivY, 1.6f * U, 2f * U, 9 * U, ang);</span>
+<span class="nc" id="L308">            rectGiradoLocal(sr, pivX, pivY, 0.8f * U, 11f * U, 0.8f * U, ang);</span>
+<span class="nc" id="L309">            colorDirecto(sr, 1f, 1f, 1f, 0.65f * a);</span>
+<span class="nc" id="L310">            rectGiradoLocal(sr, pivX, pivY, 0.45f * U, 2.4f * U, 8.4f * U, ang);</span>
+        }
+<span class="nc" id="L312">    }</span>
+
+    /** Arco blanco que deja el arma al golpear. */
+    private void dibujarEstela(ShapeRenderer sr, float pivX, float pivY, float a) {
+<span class="nc" id="L316">        float k = Math.min(1f, tiempoEstado / T_ATACAR);</span>
+<span class="nc" id="L317">        float cx = mundoX(pivX);</span>
+<span class="nc" id="L318">        float cy = y + pivY;</span>
+<span class="nc bnc" id="L319" title="All 2 branches missed.">        float dir = mirandoDerecha ? 1f : -1f;</span>
+<span class="nc" id="L320">        float desde = 110f;</span>
+<span class="nc" id="L321">        float hasta = MathUtils.lerp(110f, -100f, k);</span>
+<span class="nc" id="L322">        int pasos = 10;</span>
+<span class="nc bnc" id="L323" title="All 2 branches missed.">        for (int i = 0; i &lt; pasos; i++) {</span>
+<span class="nc" id="L324">            float a1 = MathUtils.lerp(desde, hasta, i / (float) pasos);</span>
+<span class="nc" id="L325">            float a2 = MathUtils.lerp(desde, hasta, (i + 1) / (float) pasos);</span>
+<span class="nc" id="L326">            float alpha = 0.55f * a * (i + 1) / pasos;</span>
+<span class="nc" id="L327">            colorDirecto(sr, 1f, 1f, 1f, alpha);</span>
+<span class="nc" id="L328">            float r1 = 7 * U;</span>
+<span class="nc" id="L329">            float r2 = 12 * U;</span>
+<span class="nc" id="L330">            float x1 = cx - dir * MathUtils.sinDeg(a1) * r1, y1 = cy + MathUtils.cosDeg(a1) * r1;</span>
+<span class="nc" id="L331">            float x2 = cx - dir * MathUtils.sinDeg(a1) * r2, y2 = cy + MathUtils.cosDeg(a1) * r2;</span>
+<span class="nc" id="L332">            float x3 = cx - dir * MathUtils.sinDeg(a2) * r2, y3 = cy + MathUtils.cosDeg(a2) * r2;</span>
+<span class="nc" id="L333">            float x4 = cx - dir * MathUtils.sinDeg(a2) * r1, y4 = cy + MathUtils.cosDeg(a2) * r1;</span>
+<span class="nc" id="L334">            sr.triangle(x1, y1, x2, y2, x3, y3);</span>
+<span class="nc" id="L335">            sr.triangle(x1, y1, x3, y3, x4, y4);</span>
+        }
+<span class="nc" id="L337">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

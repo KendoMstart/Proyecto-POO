@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EscenarioDesierto.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">EscenarioDesierto.java</span></div><h1>EscenarioDesierto.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Nivel 2: desierto de ruinas antiguas, con pirámides, dunas, losas de
+ * arenisca flotantes, un pilar con jeroglíficos y rocas afiladas.
+ * Enemigos: momias con cimitarra y hechiceros de arena en las losas altas.
+ */
+public class EscenarioDesierto extends Escenario {
+
+    public EscenarioDesierto() {
+<span class="nc" id="L15">        super(&quot;Desierto&quot;, &quot;f39c4a&quot;, &quot;ffe0a3&quot;, &quot;e0b872&quot;, 100f, 5);</span>
+<span class="nc" id="L16">        final ZonaEnemigo.Tipo MELEE = ZonaEnemigo.Tipo.CUERPO_A_CUERPO;</span>
+<span class="nc" id="L17">        final ZonaEnemigo.Tipo RANGO = ZonaEnemigo.Tipo.DISTANCIA;</span>
+
+        // ---- Tramo 1: losas en zigzag ----
+<span class="nc" id="L20">        Plataforma primera = agregar(new Plataforma(t(0, 0.17f),  95f, 140f, Plataforma.Estilo.ARENA));</span>
+<span class="nc" id="L21">        Plataforma segunda = agregar(new Plataforma(t(0, 0.30f), 170f, 140f, Plataforma.Estilo.ARENA));</span>
+<span class="nc" id="L22">        Plataforma trampa = agregar(new Plataforma(t(0, 0.43f),  95f, 200f, Plataforma.Estilo.ARENA));</span>
+<span class="nc" id="L23">        Plataforma losaMedia = agregar(new Plataforma(t(0, 0.62f), 185f, 150f, Plataforma.Estilo.ARENA));</span>
+<span class="nc" id="L24">        agregar(new Plataforma(t(0, 0.76f), 270f, 150f, Plataforma.Estilo.ARENA));</span>
+<span class="nc" id="L25">        agregar(Pinchos.sobre(trampa, 65f, 70f, 30f, Pinchos.Estilo.ROCA_AFILADA));</span>
+<span class="nc" id="L26">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(0, 0.22f), t(0, 0.9f)));</span>
+<span class="nc" id="L27">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, segunda));</span>
+
+        // ---- Tramo 2: muro del templo y foso ----
+<span class="nc" id="L30">        Plataforma escalonMuro = piezaMuro(t(1, 0.08f));</span>
+<span class="nc" id="L31">        Plataforma escalonFoso = piezaFosoEscalones(t(1, 0.40f));</span>
+<span class="nc" id="L32">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(1, 0.0f), t(1, 0.4f)));</span>
+
+        // ---- Tramo 3: gran grieta con plataforma móvil ----
+<span class="nc" id="L35">        Plataforma premio = piezaFosoMovil(t(2, 0.20f));</span>
+<span class="nc" id="L36">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, premio));</span>
+<span class="nc" id="L37">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(2, 0.0f), t(2, 0.2f)));</span>
+
+        // ---- Tramo 4: rocas afiladas y ascensor ----
+<span class="nc" id="L40">        Plataforma sobreRocas = piezaPinchos(t(3, 0.08f));</span>
+<span class="nc" id="L41">        Plataforma tras = piezaFosoAscensor(t(3, 0.48f));</span>
+<span class="nc" id="L42">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(2, 0.8f), t(3, 0.1f)));</span>
+<span class="nc" id="L43">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, tras));</span>
+
+        // ---- Tramo 5: último foso y salida ----
+<span class="nc" id="L46">        Plataforma fin = piezaFosoEscalones(t(4, 0.14f));</span>
+<span class="nc" id="L47">        agregar(new BloqueSolido(t(4, 0.905f), 0f, 40f, 100f, BloqueSolido.Estilo.PILAR_ARENA));</span>
+<span class="nc" id="L48">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(4, 0.5f), t(4, 0.9f)));</span>
+
+        // Lugares posibles para ítems
+<span class="nc" id="L51">        puntoItemSobre(primera);</span>
+<span class="nc" id="L52">        puntoItemSobre(losaMedia);</span>
+<span class="nc" id="L53">        puntoItemSobre(escalonMuro);</span>
+<span class="nc" id="L54">        puntoItemSobre(escalonFoso);</span>
+<span class="nc" id="L55">        puntoItemSobre(premio);</span>
+<span class="nc" id="L56">        puntoItemSobre(sobreRocas);</span>
+<span class="nc" id="L57">        puntoItemSobre(fin);</span>
+<span class="nc" id="L58">        puntoItemSuelo(t(0, 0.12f));</span>
+<span class="nc" id="L59">    }</span>
+
+    @Override
+<span class="nc" id="L62">    protected Plataforma.Estilo estiloPlataforma() { return Plataforma.Estilo.ARENA; }</span>
+
+    @Override
+<span class="nc" id="L65">    protected BloqueSolido.Estilo estiloMuro() { return BloqueSolido.Estilo.PILAR_ARENA; }</span>
+
+    @Override
+<span class="nc" id="L68">    protected Pinchos.Estilo estiloPinchos() { return Pinchos.Estilo.ROCA_AFILADA; }</span>
+
+    @Override
+<span class="nc" id="L71">    public String getSubtitulo() { return &quot;NIVEL 2&quot;; }</span>
+
+    @Override
+<span class="nc" id="L74">    public PaletaEnemigo getPaletaEnemigos() { return PaletaEnemigo.desierto(); }</span>
+
+    @Override
+    protected void dibujarFondo(ShapeRenderer sr, float w, float h) {
+        // Sol abrasador con halo
+<span class="nc" id="L79">        astro(sr, w * 0.75f, h * 0.76f, 70, Color.valueOf(&quot;fff1b8&quot;), Color.valueOf(&quot;ffb347&quot;));</span>
+
+        // Franjas de calor en el cielo
+<span class="nc bnc" id="L82" title="All 2 branches missed.">        for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L83">            float fy = alturaPiso + 220 + i * 46;</span>
+<span class="nc" id="L84">            float desfase = MathUtils.sin(tiempo * 0.8f + i) * 30f;</span>
+<span class="nc" id="L85">            sr.setColor(1f, 0.93f, 0.75f, 0.10f);</span>
+<span class="nc" id="L86">            sr.rect(desfase - 40, fy, w + 80, 6);</span>
+        }
+
+        // Mesetas lejanas
+<span class="nc" id="L90">        sr.setColor(Color.valueOf(&quot;e7a86a&quot;));</span>
+<span class="nc" id="L91">        sr.rect(w * 0.55f, alturaPiso, w * 0.12f, 120);</span>
+<span class="nc" id="L92">        sr.rect(w * 0.53f, alturaPiso + 112, w * 0.16f, 14);</span>
+<span class="nc" id="L93">        sr.rect(w * 0.86f, alturaPiso, w * 0.10f, 90);</span>
+<span class="nc" id="L94">        sr.rect(w * 0.845f, alturaPiso + 84, w * 0.13f, 12);</span>
+
+        // Pirámides lejanas con cara iluminada y cara en sombra
+<span class="nc" id="L97">        piramide(sr, w * 0.20f, alturaPiso, 190, w * 0.12f);</span>
+<span class="nc" id="L98">        piramide(sr, w * 0.34f, alturaPiso, 120, w * 0.08f);</span>
+<span class="nc" id="L99">        piramide(sr, w * 0.45f, alturaPiso, 70, w * 0.05f);</span>
+
+        // Dunas
+<span class="nc" id="L102">        sr.setColor(Color.valueOf(&quot;e8b76a&quot;));</span>
+<span class="nc" id="L103">        sr.circle(w * 0.18f, alturaPiso - 20, 210, 50);</span>
+<span class="nc" id="L104">        sr.circle(w * 0.70f, alturaPiso - 30, 260, 50);</span>
+<span class="nc" id="L105">        sr.setColor(Color.valueOf(&quot;d9a352&quot;));</span>
+<span class="nc" id="L106">        sr.circle(w * 0.45f, alturaPiso - 10, 150, 44);</span>
+<span class="nc" id="L107">        sr.circle(w * 0.95f, alturaPiso - 10, 130, 44);</span>
+<span class="nc" id="L108">    }</span>
+
+    private void piramide(ShapeRenderer sr, float cx, float base, float alto, float mitad) {
+<span class="nc" id="L111">        sr.setColor(Color.valueOf(&quot;d6a05a&quot;));</span>
+<span class="nc" id="L112">        sr.triangle(cx - mitad, base, cx, base + alto, cx + mitad, base);</span>
+<span class="nc" id="L113">        sr.setColor(Color.valueOf(&quot;b07a3a&quot;));</span>
+<span class="nc" id="L114">        sr.triangle(cx, base, cx, base + alto, cx + mitad, base);</span>
+<span class="nc" id="L115">        sr.setColor(Color.valueOf(&quot;c08a4a&quot;));</span>
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        for (int i = 1; i &lt; 6; i++) {</span>
+<span class="nc" id="L117">            float k = i / 6f;</span>
+<span class="nc" id="L118">            float yy = base + alto * k;</span>
+<span class="nc" id="L119">            float m = mitad * (1f - k);</span>
+<span class="nc" id="L120">            sr.rect(cx - m, yy, m * 2f, 2f);</span>
+        }
+<span class="nc" id="L122">    }</span>
+
+    @Override
+    protected void dibujarDecoracion(ShapeRenderer sr, float w, float h) {
+<span class="nc" id="L126">        sr.setColor(Color.valueOf(&quot;c8923f&quot;));</span>
+<span class="nc" id="L127">        sr.rect(0, alturaPiso - 12, w, 12);</span>
+<span class="nc" id="L128">        sr.setColor(Color.valueOf(&quot;f3d08f&quot;));</span>
+<span class="nc" id="L129">        sr.rect(0, alturaPiso - 3, w, 3);</span>
+        // Ondas de arena en el suelo
+<span class="nc" id="L131">        sr.setColor(Color.valueOf(&quot;cfa25c&quot;));</span>
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        for (int i = 0; i &lt; 12; i++) {</span>
+<span class="nc" id="L133">            float ox = w * ((i * 0.083f + 0.02f) % 1f);</span>
+<span class="nc" id="L134">            float oy = 20f + (i * 23 % 50);</span>
+<span class="nc" id="L135">            sr.rect(ox, oy, 40, 3);</span>
+<span class="nc" id="L136">            sr.rect(ox + 10, oy + 3, 22, 3);</span>
+        }
+
+<span class="nc" id="L139">        cactus(sr, w * 0.25f, alturaPiso, 120);</span>
+<span class="nc" id="L140">        cactus(sr, w * 0.55f, alturaPiso, 90);</span>
+<span class="nc" id="L141">        cactus(sr, w * 0.955f, alturaPiso, 110);</span>
+
+        // Rocas
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (libre(w * 0.40f - 26f, 70f)) {</span>
+<span class="nc" id="L145">        sr.setColor(Color.valueOf(&quot;7e5f3a&quot;));</span>
+<span class="nc" id="L146">        sr.circle(w * 0.40f, alturaPiso, 24);</span>
+<span class="nc" id="L147">        sr.circle(w * 0.40f + 26, alturaPiso, 16);</span>
+<span class="nc" id="L148">        sr.setColor(Color.valueOf(&quot;9a7a4f&quot;));</span>
+<span class="nc" id="L149">        sr.circle(w * 0.40f - 6, alturaPiso + 8, 10);</span>
+        }
+<span class="nc bnc" id="L151" title="All 2 branches missed.">        if (!libre(w * 0.08f - 36f, 72f)) {</span>
+<span class="nc" id="L152">            return;</span>
+        }
+
+        // Cráneo de bestia semienterrado
+<span class="nc" id="L156">        sr.setColor(Color.valueOf(&quot;efe6d2&quot;));</span>
+<span class="nc" id="L157">        sr.circle(w * 0.08f, alturaPiso + 6, 20);</span>
+<span class="nc" id="L158">        sr.rect(w * 0.08f - 12, alturaPiso - 8, 24, 10);</span>
+<span class="nc" id="L159">        sr.setColor(Color.valueOf(&quot;3b2a14&quot;));</span>
+<span class="nc" id="L160">        sr.circle(w * 0.08f - 7, alturaPiso + 9, 5);</span>
+<span class="nc" id="L161">        sr.circle(w * 0.08f + 7, alturaPiso + 9, 5);</span>
+<span class="nc" id="L162">        sr.setColor(Color.valueOf(&quot;efe6d2&quot;));</span>
+<span class="nc" id="L163">        sr.triangle(w * 0.08f - 18, alturaPiso + 18, w * 0.08f - 34, alturaPiso + 34, w * 0.08f - 12, alturaPiso + 24);</span>
+<span class="nc" id="L164">        sr.triangle(w * 0.08f + 18, alturaPiso + 18, w * 0.08f + 34, alturaPiso + 34, w * 0.08f + 12, alturaPiso + 24);</span>
+<span class="nc" id="L165">    }</span>
+
+    @Override
+    public void dibujarAmbiente(ShapeRenderer sr, float w, float h) {
+        // Granos de arena arrastrados por el viento
+<span class="nc bnc" id="L170" title="All 2 branches missed.">        for (int i = 0; i &lt; 40; i++) {</span>
+<span class="nc" id="L171">            float vel = 0.05f + (i % 5) * 0.025f;</span>
+<span class="nc" id="L172">            float px = ((i * 0.071f + tiempo * vel) % 1.1f) * w - 0.05f * w;</span>
+<span class="nc" id="L173">            float py = alturaPiso + (i * 37 % 260) + MathUtils.sin(tiempo * 3f + i) * 8f;</span>
+<span class="nc" id="L174">            sr.setColor(1f, 0.9f, 0.65f, 0.45f);</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">            sr.rect(px, py, i % 3 == 0 ? 6 : 3, 2);</span>
+        }
+<span class="nc" id="L177">    }</span>
+
+    private void cactus(ShapeRenderer sr, float x, float y, float alto) {
+<span class="nc bnc" id="L180" title="All 2 branches missed.">        if (!libre(x - 24f, 70f)) {</span>
+<span class="nc" id="L181">            return;</span>
+        }
+<span class="nc" id="L183">        sr.setColor(Color.valueOf(&quot;1e8449&quot;));</span>
+<span class="nc" id="L184">        sr.rect(x, y, 22, alto);                      // tronco</span>
+<span class="nc" id="L185">        sr.circle(x + 11, y + alto, 11);              // punta</span>
+<span class="nc" id="L186">        sr.rect(x - 22, y + alto * 0.45f, 22, 12);    // brazo izquierdo</span>
+<span class="nc" id="L187">        sr.rect(x - 22, y + alto * 0.45f, 12, alto * 0.30f);</span>
+<span class="nc" id="L188">        sr.rect(x + 22, y + alto * 0.30f, 22, 12);    // brazo derecho</span>
+<span class="nc" id="L189">        sr.rect(x + 32, y + alto * 0.30f, 12, alto * 0.35f);</span>
+<span class="nc" id="L190">        sr.setColor(Color.valueOf(&quot;27ae60&quot;));         // luz</span>
+<span class="nc" id="L191">        sr.rect(x + 4, y, 5, alto);</span>
+<span class="nc" id="L192">        sr.setColor(Color.valueOf(&quot;145a32&quot;));         // sombra y espinas</span>
+<span class="nc" id="L193">        sr.rect(x + 16, y, 6, alto);</span>
+<span class="nc bnc" id="L194" title="All 2 branches missed.">        for (float yy = y + 10; yy &lt; y + alto - 6; yy += 16) {</span>
+<span class="nc" id="L195">            sr.rect(x - 2, yy, 2, 2);</span>
+<span class="nc" id="L196">            sr.rect(x + 22, yy + 8, 2, 2);</span>
+        }
+<span class="nc" id="L198">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

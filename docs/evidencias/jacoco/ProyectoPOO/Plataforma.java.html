@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Plataforma.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Plataforma.java</span></div><h1>Plataforma.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+/**
+ * Plataforma flotante de un solo sentido: el héroe puede atravesarla
+ * saltando desde abajo y aterriza sobre ella al caer (como en Metal Slug).
+ */
+public class Plataforma extends ElementoMapa {
+
+<span class="nc" id="L12">    public enum Estilo { PASTO, ARENA, RUNA, OBSIDIANA }</span>
+
+    public static final float GROSOR = 20f;
+
+    private final Estilo estilo;
+
+    /** @param alturaSuperficie altura de la parte de arriba medida desde el piso */
+    public Plataforma(float fraccionX, float alturaSuperficie, float ancho, Estilo estilo) {
+<span class="nc" id="L20">        super(fraccionX, alturaSuperficie - GROSOR, ancho, GROSOR);</span>
+<span class="nc" id="L21">        this.estilo = estilo;</span>
+<span class="nc" id="L22">    }</span>
+
+    @Override
+    public void alColisionar(Personaje p, float w, float xAnterior, float yAnterior) {
+<span class="nc" id="L26">        float x = getX(w);</span>
+<span class="nc" id="L27">        float techo = getY() + alto;</span>
+
+<span class="nc bnc" id="L29" title="All 4 branches missed.">        boolean encimaEnX = p.x + p.ancho &gt; x &amp;&amp; p.x &lt; x + ancho;</span>
+<span class="nc bnc" id="L30" title="All 2 branches missed.">        boolean cayendo = p.velocidadY &lt;= 0f;</span>
+<span class="nc bnc" id="L31" title="All 2 branches missed.">        boolean veniaDeArriba = yAnterior &gt;= techo - TOLERANCIA;</span>
+
+<span class="nc bnc" id="L33" title="All 8 branches missed.">        if (encimaEnX &amp;&amp; cayendo &amp;&amp; veniaDeArriba &amp;&amp; p.y &lt;= techo) {</span>
+<span class="nc" id="L34">            p.y = techo;</span>
+<span class="nc" id="L35">            p.velocidadY = 0f;</span>
+<span class="nc" id="L36">            p.enSuelo = true;</span>
+<span class="nc bnc" id="L37" title="All 2 branches missed.">            if (p.tiempoDobleSaltoRestante &gt; 0f) {</span>
+<span class="nc" id="L38">                p.segundoSaltoDisponible = true;</span>
+            }
+        }
+<span class="nc" id="L41">    }</span>
+
+    @Override
+    public void dibujar(ShapeRenderer sr, float w) {
+<span class="nc" id="L45">        float x = getX(w);</span>
+<span class="nc" id="L46">        float y = getY();</span>
+
+<span class="nc bnc" id="L48" title="All 4 branches missed.">        switch (estilo) {</span>
+            case PASTO:
+                // Tierra + raíces colgando
+<span class="nc" id="L51">                sr.setColor(Color.valueOf(&quot;6b4a2b&quot;));</span>
+<span class="nc" id="L52">                sr.rect(x, y, ancho, alto);</span>
+<span class="nc" id="L53">                sr.setColor(Color.valueOf(&quot;4a3320&quot;));</span>
+<span class="nc" id="L54">                colgantes(sr, x, y, 22f);</span>
+                // Pasto
+<span class="nc" id="L56">                sr.setColor(Color.valueOf(&quot;3fae5a&quot;));</span>
+<span class="nc" id="L57">                sr.rect(x - 3, y + alto - 7, ancho + 6, 7);</span>
+<span class="nc" id="L58">                sr.setColor(Color.valueOf(&quot;2e8b47&quot;));</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">                for (float px = x + 6; px &lt; x + ancho - 12; px += 14) {</span>
+<span class="nc" id="L60">                    sr.triangle(px, y + alto, px + 4, y + alto + 8, px + 8, y + alto);</span>
+                }
+<span class="nc" id="L62">                break;</span>
+
+            case ARENA:
+                // Losa de arenisca con ladrillos
+<span class="nc" id="L66">                sr.setColor(Color.valueOf(&quot;c8923f&quot;));</span>
+<span class="nc" id="L67">                sr.rect(x, y, ancho, alto);</span>
+<span class="nc" id="L68">                sr.setColor(Color.valueOf(&quot;a8763a&quot;));</span>
+<span class="nc bnc" id="L69" title="All 2 branches missed.">                for (float px = x + 30; px &lt; x + ancho - 4; px += 38) {</span>
+<span class="nc" id="L70">                    sr.rect(px, y, 2, alto - 6);</span>
+                }
+<span class="nc" id="L72">                colgantes(sr, x, y, 18f);</span>
+<span class="nc" id="L73">                sr.setColor(Color.valueOf(&quot;f0c987&quot;));</span>
+<span class="nc" id="L74">                sr.rect(x - 2, y + alto - 6, ancho + 4, 6);</span>
+<span class="nc" id="L75">                break;</span>
+
+            case OBSIDIANA:
+                // Roca volcánica con grietas de lava
+<span class="nc" id="L79">                sr.setColor(Color.valueOf(&quot;2a1f2e&quot;));</span>
+<span class="nc" id="L80">                sr.rect(x, y, ancho, alto);</span>
+<span class="nc" id="L81">                sr.setColor(Color.valueOf(&quot;1a1320&quot;));</span>
+<span class="nc" id="L82">                colgantes(sr, x, y, 24f);</span>
+<span class="nc" id="L83">                sr.setColor(Color.valueOf(&quot;6a5478&quot;));</span>
+<span class="nc" id="L84">                sr.rect(x - 3, y + alto - 5, ancho + 6, 5);</span>
+<span class="nc" id="L85">                sr.setColor(Color.valueOf(&quot;9a84a8&quot;));</span>
+<span class="nc" id="L86">                sr.rect(x - 3, y + alto - 2, ancho + 6, 2);</span>
+<span class="nc" id="L87">                sr.setColor(Color.valueOf(&quot;ff6a2a&quot;));</span>
+<span class="nc bnc" id="L88" title="All 2 branches missed.">                for (float px = x + 14; px &lt; x + ancho - 16; px += 34) {</span>
+<span class="nc" id="L89">                    sr.rect(px, y + 6, 10, 2);</span>
+<span class="nc" id="L90">                    sr.rect(px + 8, y + 8, 2, 5);</span>
+                }
+<span class="nc" id="L92">                sr.setColor(1f, 0.45f, 0.15f, 0.25f);</span>
+<span class="nc" id="L93">                sr.rect(x, y - 3, ancho, 3);</span>
+<span class="nc" id="L94">                break;</span>
+
+            case RUNA:
+            default:
+                // Piedra antigua con runas brillantes
+<span class="nc" id="L99">                sr.setColor(Color.valueOf(&quot;3b3f63&quot;));</span>
+<span class="nc" id="L100">                sr.rect(x, y, ancho, alto);</span>
+<span class="nc" id="L101">                sr.setColor(Color.valueOf(&quot;2a2d49&quot;));</span>
+<span class="nc" id="L102">                colgantes(sr, x, y, 20f);</span>
+<span class="nc" id="L103">                sr.setColor(Color.valueOf(&quot;6c74b8&quot;));</span>
+<span class="nc" id="L104">                sr.rect(x - 2, y + alto - 5, ancho + 4, 5);</span>
+<span class="nc" id="L105">                sr.setColor(Color.valueOf(&quot;7df9ff&quot;));</span>
+<span class="nc bnc" id="L106" title="All 2 branches missed.">                for (float px = x + 20; px &lt; x + ancho - 14; px += 36) {</span>
+<span class="nc" id="L107">                    sr.rect(px, y + 7, 8, 3);      // runa: cruz pequeña</span>
+<span class="nc" id="L108">                    sr.rect(px + 3, y + 4, 2, 9);</span>
+                }
+                break;
+        }
+<span class="nc" id="L112">    }</span>
+
+    /** Triángulos que cuelgan por debajo para dar sensación de isla flotante. */
+    private void colgantes(ShapeRenderer sr, float x, float y, float largo) {
+<span class="nc" id="L116">        int n = Math.max(2, (int) (ancho / 60f));</span>
+<span class="nc" id="L117">        float paso = ancho / n;</span>
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        for (int i = 0; i &lt; n; i++) {</span>
+<span class="nc" id="L119">            float ini = x + i * paso + paso * 0.15f;</span>
+<span class="nc" id="L120">            float fin = x + (i + 1) * paso - paso * 0.15f;</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            float punta = largo * (i % 2 == 0 ? 1f : 0.6f);</span>
+<span class="nc" id="L122">            sr.triangle(ini, y, fin, y, (ini + fin) / 2f, y - punta);</span>
+        }
+<span class="nc" id="L124">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

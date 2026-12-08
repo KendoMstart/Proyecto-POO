@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Recursos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Recursos.java</span></div><h1>Recursos.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+/**
+ * Recursos gráficos compartidos por todas las pantallas (fuente pixel, texturas
+ * generadas por código e íconos) y utilidades de dibujo.
+ *
+ * Se crean una sola vez (perezosamente) y viven mientras dure el juego, así
+ * las pantallas no tienen que crearlos ni liberarlos cada vez.
+ */
+public final class Recursos {
+
+    private Recursos() {}
+
+    private static BitmapFont fuente;
+    private static Texture pixel;
+    private static Texture brillo;
+    private static Texture vineta;
+    private static Texture iconoPocion;
+    private static Texture iconoBotas;
+    private static Texture iconoPluma;
+    private static Texture iconoEscudo;
+    private static Texture iconoCorazon;
+
+<span class="nc" id="L33">    private static final GlyphLayout LAYOUT = new GlyphLayout();</span>
+
+    // ------------------------------------------------------------------
+    // Fuente pixel-art (pixel.fnt) con contorno negro incluido
+    // ------------------------------------------------------------------
+    public static BitmapFont fuente() {
+<span class="nc bnc" id="L39" title="All 2 branches missed.">        if (fuente == null) {</span>
+            try {
+<span class="nc" id="L41">                fuente = new BitmapFont(Gdx.files.internal(&quot;pixel.fnt&quot;));</span>
+<span class="nc" id="L42">                fuente.getRegion().getTexture().setFilter(</span>
+                    Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+<span class="nc" id="L44">            } catch (Exception e) {</span>
+<span class="nc" id="L45">                fuente = new BitmapFont();   // respaldo: fuente por defecto de LibGDX</span>
+<span class="nc" id="L46">            }</span>
+<span class="nc" id="L47">            fuente.setUseIntegerPositions(true);</span>
+        }
+<span class="nc" id="L49">        return fuente;</span>
+    }
+
+    /** Dibuja texto con la escala indicada; (x, y) es la esquina superior izquierda. */
+    public static float texto(SpriteBatch batch, String s, float x, float y, float escala, Color color) {
+<span class="nc" id="L54">        BitmapFont f = fuente();</span>
+<span class="nc" id="L55">        f.getData().setScale(escala);</span>
+<span class="nc" id="L56">        f.setColor(color);</span>
+<span class="nc" id="L57">        LAYOUT.setText(f, s);</span>
+<span class="nc" id="L58">        f.draw(batch, s, x, y);</span>
+<span class="nc" id="L59">        return LAYOUT.width;</span>
+    }
+
+    /** Texto centrado horizontalmente en cx. */
+    public static void textoCentrado(SpriteBatch batch, String s, float cx, float y, float escala, Color color) {
+<span class="nc" id="L64">        float ancho = medir(s, escala);</span>
+<span class="nc" id="L65">        texto(batch, s, cx - ancho / 2f, y, escala, color);</span>
+<span class="nc" id="L66">    }</span>
+
+    /** Texto alineado a la derecha en xDerecha. */
+    public static void textoDerecha(SpriteBatch batch, String s, float xDerecha, float y, float escala, Color color) {
+<span class="nc" id="L70">        float ancho = medir(s, escala);</span>
+<span class="nc" id="L71">        texto(batch, s, xDerecha - ancho, y, escala, color);</span>
+<span class="nc" id="L72">    }</span>
+
+    public static float medir(String s, float escala) {
+<span class="nc" id="L75">        BitmapFont f = fuente();</span>
+<span class="nc" id="L76">        f.getData().setScale(escala);</span>
+<span class="nc" id="L77">        LAYOUT.setText(f, s);</span>
+<span class="nc" id="L78">        return LAYOUT.width;</span>
+    }
+
+    public static float altoTexto(float escala) {
+<span class="nc" id="L82">        BitmapFont f = fuente();</span>
+<span class="nc" id="L83">        f.getData().setScale(escala);</span>
+<span class="nc" id="L84">        return f.getCapHeight();</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Texturas básicas
+    // ------------------------------------------------------------------
+    public static Texture pixel() {
+<span class="nc bnc" id="L91" title="All 2 branches missed.">        if (pixel == null) {</span>
+<span class="nc" id="L92">            Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L93">            pm.setColor(Color.WHITE);</span>
+<span class="nc" id="L94">            pm.fill();</span>
+<span class="nc" id="L95">            pixel = new Texture(pm);</span>
+<span class="nc" id="L96">            pm.dispose();</span>
+        }
+<span class="nc" id="L98">        return pixel;</span>
+    }
+
+    /** Círculo blanco con borde difuminado: brillos, sombras y auras. */
+    public static Texture brillo() {
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        if (brillo == null) {</span>
+<span class="nc" id="L104">            int tam = 64;</span>
+<span class="nc" id="L105">            Pixmap pm = new Pixmap(tam, tam, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L106">            float c = (tam - 1) / 2f;</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">            for (int py = 0; py &lt; tam; py++) {</span>
+<span class="nc bnc" id="L108" title="All 2 branches missed.">                for (int px = 0; px &lt; tam; px++) {</span>
+<span class="nc" id="L109">                    float d = (float) Math.sqrt((px - c) * (px - c) + (py - c) * (py - c)) / c;</span>
+<span class="nc" id="L110">                    float a = Math.max(0f, 1f - d);</span>
+<span class="nc" id="L111">                    pm.setColor(1f, 1f, 1f, a * a);</span>
+<span class="nc" id="L112">                    pm.drawPixel(px, py);</span>
+                }
+            }
+<span class="nc" id="L115">            brillo = new Texture(pm);</span>
+<span class="nc" id="L116">            pm.dispose();</span>
+<span class="nc" id="L117">            brillo.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);</span>
+        }
+<span class="nc" id="L119">        return brillo;</span>
+    }
+
+    /** Oscurecimiento suave en los bordes de la pantalla. */
+    public static Texture vineta() {
+<span class="nc bnc" id="L124" title="All 2 branches missed.">        if (vineta == null) {</span>
+<span class="nc" id="L125">            int tam = 128;</span>
+<span class="nc" id="L126">            Pixmap pm = new Pixmap(tam, tam, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L127">            float c = (tam - 1) / 2f;</span>
+<span class="nc bnc" id="L128" title="All 2 branches missed.">            for (int py = 0; py &lt; tam; py++) {</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">                for (int px = 0; px &lt; tam; px++) {</span>
+<span class="nc" id="L130">                    float dx = (px - c) / c;</span>
+<span class="nc" id="L131">                    float dy = (py - c) / c;</span>
+<span class="nc" id="L132">                    float d = (float) Math.sqrt(dx * dx * 0.8f + dy * dy * 0.8f);</span>
+<span class="nc" id="L133">                    float a = Math.max(0f, Math.min(1f, (d - 0.55f) / 0.6f));</span>
+<span class="nc" id="L134">                    pm.setColor(0f, 0f, 0f, a * a * 0.85f);</span>
+<span class="nc" id="L135">                    pm.drawPixel(px, py);</span>
+                }
+            }
+<span class="nc" id="L138">            vineta = new Texture(pm);</span>
+<span class="nc" id="L139">            pm.dispose();</span>
+<span class="nc" id="L140">            vineta.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);</span>
+        }
+<span class="nc" id="L142">        return vineta;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Íconos pixel-art de los power-ups (dibujados con código, 16x16)
+    // ------------------------------------------------------------------
+    public static Texture iconoPocion() {
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        if (iconoPocion == null) {</span>
+<span class="nc" id="L150">            iconoPocion = desdeMapa(new String[] {</span>
+                &quot;................&quot;,
+                &quot;......kkkk......&quot;,
+                &quot;......kwwk......&quot;,
+                &quot;......kccK......&quot;,
+                &quot;.......kk.......&quot;,
+                &quot;......kllk......&quot;,
+                &quot;.....kllllk.....&quot;,
+                &quot;....klwccccK....&quot;,
+                &quot;...klwccccccK...&quot;,
+                &quot;...klcccccccK...&quot;,
+                &quot;...kcccccccdK...&quot;,
+                &quot;...kcccccccdK...&quot;,
+                &quot;...kccccccddK...&quot;,
+                &quot;....kddddddK....&quot;,
+                &quot;.....KKKKKK.....&quot;,
+                &quot;................&quot;},
+<span class="nc" id="L167">                'k', &quot;1b2a3a&quot;, 'K', &quot;0f1822&quot;, 'w', &quot;ffffff&quot;, 'c', &quot;35d7ff&quot;,</span>
+<span class="nc" id="L168">                'd', &quot;1a8fc4&quot;, 'l', &quot;b9f2ff&quot;);</span>
+        }
+<span class="nc" id="L170">        return iconoPocion;</span>
+    }
+
+    public static Texture iconoBotas() {
+<span class="nc bnc" id="L174" title="All 2 branches missed.">        if (iconoBotas == null) {</span>
+<span class="nc" id="L175">            iconoBotas = desdeMapa(new String[] {</span>
+                &quot;................&quot;,
+                &quot;....kkkkkk......&quot;,
+                &quot;....kyyyyk..w...&quot;,
+                &quot;....kyywyk.w....&quot;,
+                &quot;....kyyyyk......&quot;,
+                &quot;....kyyyyk..w...&quot;,
+                &quot;....kooook.w....&quot;,
+                &quot;....kyyyyk......&quot;,
+                &quot;....kyyyykkkk...&quot;,
+                &quot;....kyyyyyyyyk..&quot;,
+                &quot;...kyyyyyyyyyk..&quot;,
+                &quot;...kyyyyyyyyyyk.&quot;,
+                &quot;...koooooooooook&quot;,
+                &quot;...kbbbbbbbbbbbk&quot;,
+                &quot;....kkkkkkkkkkk.&quot;,
+                &quot;................&quot;},
+<span class="nc" id="L192">                'k', &quot;2b1a08&quot;, 'y', &quot;ffcf3a&quot;, 'o', &quot;e08a1e&quot;, 'b', &quot;7a4a1c&quot;, 'w', &quot;fff6c0&quot;);</span>
+        }
+<span class="nc" id="L194">        return iconoBotas;</span>
+    }
+
+    public static Texture iconoPluma() {
+<span class="nc bnc" id="L198" title="All 2 branches missed.">        if (iconoPluma == null) {</span>
+<span class="nc" id="L199">            iconoPluma = desdeMapa(new String[] {</span>
+                &quot;...........kk...&quot;,
+                &quot;..........kppk..&quot;,
+                &quot;.........kpllpk.&quot;,
+                &quot;........kpplppk.&quot;,
+                &quot;.......kpplppk..&quot;,
+                &quot;......kpplppk...&quot;,
+                &quot;.....kpplppk....&quot;,
+                &quot;....kpplppk.....&quot;,
+                &quot;...kpplppk......&quot;,
+                &quot;...kpllpk.......&quot;,
+                &quot;..kpplpk........&quot;,
+                &quot;..kpppk.........&quot;,
+                &quot;.kwkkk..........&quot;,
+                &quot;.kw.............&quot;,
+                &quot;kw..............&quot;,
+                &quot;k...............&quot;},
+<span class="nc" id="L216">                'k', &quot;2a103a&quot;, 'p', &quot;c46cff&quot;, 'l', &quot;f2d6ff&quot;, 'w', &quot;e8e0c8&quot;);</span>
+        }
+<span class="nc" id="L218">        return iconoPluma;</span>
+    }
+
+    public static Texture iconoEscudo() {
+<span class="nc bnc" id="L222" title="All 2 branches missed.">        if (iconoEscudo == null) {</span>
+<span class="nc" id="L223">            iconoEscudo = desdeMapa(new String[] {</span>
+                &quot;................&quot;,
+                &quot;..kkkkkkkkkkkk..&quot;,
+                &quot;..kgbbbbbbbbgk..&quot;,
+                &quot;..kbllbbbbbbbk..&quot;,
+                &quot;..kblbbyybbbbk..&quot;,
+                &quot;..kbbbyyyybbbk..&quot;,
+                &quot;..kbbbbyybbbbk..&quot;,
+                &quot;..kbbbbyybbbbk..&quot;,
+                &quot;..kbbbbbbbbbdk..&quot;,
+                &quot;...kbbbbbbbdk...&quot;,
+                &quot;...kbbbbbbbdk...&quot;,
+                &quot;....kbbbbbdk....&quot;,
+                &quot;.....kbbbdk.....&quot;,
+                &quot;......kbdk......&quot;,
+                &quot;.......kk.......&quot;,
+                &quot;................&quot;},
+<span class="nc" id="L240">                'k', &quot;0c1633&quot;, 'b', &quot;3d7cff&quot;, 'd', &quot;2350b8&quot;, 'l', &quot;a9c8ff&quot;, 'g', &quot;ffd54f&quot;, 'y', &quot;ffe27a&quot;);</span>
+        }
+<span class="nc" id="L242">        return iconoEscudo;</span>
+    }
+
+    public static Texture iconoCorazon() {
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        if (iconoCorazon == null) {</span>
+            try {
+<span class="nc bnc" id="L248" title="All 2 branches missed.">                if (Gdx.files.internal(&quot;Cora.png&quot;).exists()) {</span>
+<span class="nc" id="L249">                    iconoCorazon = new Texture(Gdx.files.internal(&quot;Cora.png&quot;));</span>
+<span class="nc" id="L250">                    iconoCorazon.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);</span>
+<span class="nc" id="L251">                    return iconoCorazon;</span>
+                }
+<span class="nc" id="L253">            } catch (Exception ignored) {</span>
+<span class="nc" id="L254">            }</span>
+<span class="nc" id="L255">            iconoCorazon = desdeMapa(new String[] {</span>
+                &quot;................&quot;,
+                &quot;..kkkk....kkkk..&quot;,
+                &quot;.krrrrk..krrrrk.&quot;,
+                &quot;krwwrrrkkrrrrrrk&quot;,
+                &quot;krwrrrrrrrrrrrrk&quot;,
+                &quot;krrrrrrrrrrrrrrk&quot;,
+                &quot;krrrrrrrrrrrrrrk&quot;,
+                &quot;.krrrrrrrrrrrrk.&quot;,
+                &quot;..krrrrrrrrrrk..&quot;,
+                &quot;...krrrrrrrrk...&quot;,
+                &quot;....krrrrrrk....&quot;,
+                &quot;.....krrrrk.....&quot;,
+                &quot;......krrk......&quot;,
+                &quot;.......kk.......&quot;,
+                &quot;................&quot;,
+                &quot;................&quot;},
+<span class="nc" id="L272">                'k', &quot;1a0505&quot;, 'r', &quot;e8262b&quot;, 'w', &quot;ffb3b3&quot;);</span>
+        }
+<span class="nc" id="L274">        return iconoCorazon;</span>
+    }
+
+    /** Convierte un dibujo de texto (un carácter = un píxel) en textura. */
+    private static Texture desdeMapa(String[] filas, Object... paleta) {
+<span class="nc" id="L279">        int alto = filas.length;</span>
+<span class="nc" id="L280">        int ancho = filas[0].length();</span>
+<span class="nc" id="L281">        Pixmap pm = new Pixmap(ancho, alto, Pixmap.Format.RGBA8888);</span>
+<span class="nc" id="L282">        pm.setColor(0, 0, 0, 0);</span>
+<span class="nc" id="L283">        pm.fill();</span>
+<span class="nc bnc" id="L284" title="All 2 branches missed.">        for (int y = 0; y &lt; alto; y++) {</span>
+<span class="nc bnc" id="L285" title="All 2 branches missed.">            for (int x = 0; x &lt; ancho; x++) {</span>
+<span class="nc" id="L286">                char c = filas[y].charAt(x);</span>
+<span class="nc bnc" id="L287" title="All 2 branches missed.">                for (int i = 0; i &lt; paleta.length; i += 2) {</span>
+<span class="nc bnc" id="L288" title="All 2 branches missed.">                    if ((Character) paleta[i] == c) {</span>
+<span class="nc" id="L289">                        pm.setColor(Color.valueOf((String) paleta[i + 1]));</span>
+<span class="nc" id="L290">                        pm.drawPixel(x, y);</span>
+                    }
+                }
+            }
+        }
+<span class="nc" id="L295">        Texture t = new Texture(pm);</span>
+<span class="nc" id="L296">        pm.dispose();</span>
+<span class="nc" id="L297">        t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);</span>
+<span class="nc" id="L298">        return t;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades de dibujo con ShapeRenderer (modo Filled)
+    // ------------------------------------------------------------------
+
+    /** Rectángulo &quot;pixelado&quot;: esquinas recortadas en escalón, estilo retro. */
+    public static void panel(ShapeRenderer sr, float x, float y, float w, float h, float paso,
+                             Color relleno, Color borde) {
+<span class="nc" id="L308">        sr.setColor(borde);</span>
+<span class="nc" id="L309">        sr.rect(x + paso, y, w - paso * 2, h);</span>
+<span class="nc" id="L310">        sr.rect(x, y + paso, w, h - paso * 2);</span>
+<span class="nc" id="L311">        sr.setColor(relleno);</span>
+<span class="nc" id="L312">        sr.rect(x + paso * 2, y + paso, w - paso * 4, h - paso * 2);</span>
+<span class="nc" id="L313">        sr.rect(x + paso, y + paso * 2, w - paso * 2, h - paso * 4);</span>
+<span class="nc" id="L314">    }</span>
+
+    /** Barra con fondo, relleno, brillo superior y borde. */
+    public static void barra(ShapeRenderer sr, float x, float y, float w, float h, float porcentaje,
+                             Color fondo, Color relleno) {
+<span class="nc" id="L319">        porcentaje = Math.max(0f, Math.min(1f, porcentaje));</span>
+<span class="nc" id="L320">        sr.setColor(0.05f, 0.05f, 0.08f, 0.9f);</span>
+<span class="nc" id="L321">        sr.rect(x - 3, y - 3, w + 6, h + 6);</span>
+<span class="nc" id="L322">        sr.setColor(fondo);</span>
+<span class="nc" id="L323">        sr.rect(x, y, w, h);</span>
+<span class="nc bnc" id="L324" title="All 2 branches missed.">        if (porcentaje &gt; 0f) {</span>
+<span class="nc" id="L325">            sr.setColor(relleno);</span>
+<span class="nc" id="L326">            sr.rect(x, y, w * porcentaje, h);</span>
+<span class="nc" id="L327">            sr.setColor(1f, 1f, 1f, 0.28f);</span>
+<span class="nc" id="L328">            sr.rect(x, y + h * 0.6f, w * porcentaje, h * 0.25f);</span>
+<span class="nc" id="L329">            sr.setColor(0f, 0f, 0f, 0.22f);</span>
+<span class="nc" id="L330">            sr.rect(x, y, w * porcentaje, h * 0.2f);</span>
+        }
+<span class="nc" id="L332">    }</span>
+
+    /** Degradado vertical (abajo -&gt; arriba). */
+    public static void degradado(ShapeRenderer sr, float x, float y, float w, float h, Color abajo, Color arriba) {
+<span class="nc" id="L336">        sr.rect(x, y, w, h, abajo, abajo, arriba, arriba);</span>
+<span class="nc" id="L337">    }</span>
+
+    public static Color mezclar(Color a, Color b, float t, Color destino) {
+<span class="nc" id="L340">        destino.set(a).lerp(b, Math.max(0f, Math.min(1f, t)));</span>
+<span class="nc" id="L341">        return destino;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

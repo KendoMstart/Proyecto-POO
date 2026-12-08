@@ -1,0 +1,1183 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JefeFinal.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">JefeFinal.java</span></div><h1>JefeFinal.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Jefe final: el Rey Sombrío. Hereda de Enemigo pero tiene su propia
+ * máquina de estados con cuatro ataques, siempre anunciados con una
+ * preparación para que el jugador pueda esquivarlos:
+ *
+ *  - EMBESTIDA: carga con la espada por el suelo hasta chocar con la pared
+ *    (súbete a una plataforma). Después queda aturdido: es el momento de atacar.
+ *  - SALTO: cae sobre el jugador y lanza ondas de choque por el suelo (salta).
+ *  - ORBES: abanico de bolas mágicas desde la punta de la espada.
+ *  - PILARES: columnas de sombra que brotan del suelo en fila hacia el jugador.
+ *  - RAYO: carga un rayo que barre la sala a la altura donde estás (cambia de altura).
+ *  - SOMBRA: se desvanece, reaparece a tu espalda y lanza un tajo.
+ *  - LLUVIA (solo fase 2): meteoros que caen del cielo; el suelo marca dónde.
+ *  - INVOCACIÓN (solo fase 2): llama a dos siervos de sombra.
+ *
+ * Tiene TRES FASES, cada una con su propia barra de vida. Al vaciar la
+ * barra hay un diálogo, se anuncia la nueva fase y la barra se vuelve a llenar:
+ *  - Fase 1: 30 de vida.
+ *  - Fase 2: 30 de vida, más rápido; añade lluvia de meteoros e invocación.
+ *  - Fase 3: 75 de vida (2.5 veces más); añade tormenta de espadas, marea de
+ *    sombras y orbes que persiguen, y cada 3 ataques invoca de 2 a 4 siervos.
+ */
+public class JefeFinal extends Enemigo {
+
+<span class="nc" id="L31">    private enum Estado {</span>
+<span class="nc" id="L32">        ENTRADA, CAMINAR, PREP_EMBESTIDA, EMBESTIDA, ATURDIDO,</span>
+<span class="nc" id="L33">        PREP_SALTO, SALTO, PREP_ORBES, ORBES, PREP_LLUVIA, LLUVIA, RECUPERAR, RUGIDO,</span>
+<span class="nc" id="L34">        PREP_PILARES, PILARES, PREP_RAYO, RAYO, DESVANECER, OCULTO, APARECER, PREP_TAJO, TAJO, PREP_INVOCAR,</span>
+<span class="nc" id="L35">        CAMBIO_FASE, RELLENAR, PREP_TORMENTA, TORMENTA, PREP_MAREA, PREP_GUIADOS</span>
+    }
+
+    /** Vida de cada fase (la tercera es 2.5 veces la de las otras). */
+<span class="nc" id="L39">    public static final int[] VIDA_FASE = {30, 30, 75};</span>
+
+    private static final float U = 5f;
+<span class="nc" id="L42">    private static final Color CAPA = Color.valueOf(&quot;7a1026&quot;);</span>
+<span class="nc" id="L43">    private static final Color CAPA_OSCURA = Color.valueOf(&quot;420816&quot;);</span>
+<span class="nc" id="L44">    private static final Color LAVA = Color.valueOf(&quot;ff6a2a&quot;);</span>
+
+    private final float anchoArena;
+    private final float altoArena;
+
+<span class="nc" id="L49">    private Estado estado = Estado.ENTRADA;</span>
+<span class="nc" id="L50">    private Estado ultimoAtaque = Estado.ORBES;</span>
+<span class="nc" id="L51">    private float tiempoEstado = 0f;</span>
+<span class="nc" id="L52">    private float duracionEstado = 0f;</span>
+<span class="nc" id="L53">    private int fase = 1;</span>
+
+<span class="nc" id="L55">    private float velocidadY = 0f;</span>
+<span class="nc" id="L56">    private float direccionCarga = 1f;</span>
+    private float saltoInicioX, saltoDestinoX;
+<span class="nc" id="L58">    private int disparosHechos = 0;</span>
+<span class="nc" id="L59">    private int meteorosLanzados = 0;</span>
+<span class="nc" id="L60">    private boolean aterrizo = false;</span>
+<span class="nc" id="L61">    private float anguloEspada = -20f;</span>
+<span class="nc" id="L62">    private float agachar = 0f;</span>
+<span class="nc" id="L63">    private float ultimaExplosion = 0f;</span>
+<span class="nc" id="L64">    private boolean puedeEmpezar = false;   // espera a que termine el diálogo</span>
+<span class="nc" id="L65">    private int dialogoPendiente = 0;       // 2 o 3: hay que mostrar el diálogo de esa fase</span>
+<span class="nc" id="L66">    private int ataquesEnFase = 0;</span>
+<span class="nc" id="L67">    private int siervosPorInvocar = 2;</span>
+<span class="nc" id="L68">    private int rebotes = 0;</span>
+<span class="nc" id="L69">    private int espadasLanzadas = 0;</span>
+
+    // Nuevos ataques
+<span class="nc" id="L72">    private float visibilidad = 1f;          // 0 = invisible (ataque de sombra)</span>
+    private float destinoSombra;
+<span class="nc" id="L74">    private boolean tajoAplicado = false;</span>
+    private float rayoY0, rayoY1;            // franja de altura que barre el rayo
+<span class="nc" id="L76">    private boolean rayoGolpeo = false;</span>
+<span class="nc" id="L77">    private int pilaresLanzados = 0;</span>
+<span class="nc" id="L78">    private final java.util.List&lt;Enemigo&gt; siervos = new java.util.ArrayList&lt;&gt;();</span>
+<span class="nc" id="L79">    private final float[] circulosInvocacion = new float[4];</span>
+    private static final int MAX_SIERVOS = 6;
+
+    // Frase que dice durante la pelea (globo sobre la cabeza)
+<span class="nc" id="L83">    private String frase = null;</span>
+<span class="nc" id="L84">    private float tiempoFrase = 0f;</span>
+
+    public JefeFinal(float x, float suelo, float anchoArena, float altoArena) {
+<span class="nc" id="L87">        super(x, suelo, 26 * U, 35 * U, 0f, anchoArena, VIDA_FASE[0], PaletaEnemigo.jefe());</span>
+<span class="nc" id="L88">        this.anchoArena = anchoArena;</span>
+<span class="nc" id="L89">        this.altoArena = altoArena;</span>
+<span class="nc" id="L90">        this.y = suelo + altoArena;   // empieza fuera de la pantalla y cae</span>
+<span class="nc" id="L91">        this.mirandoDerecha = false;</span>
+<span class="nc" id="L92">    }</span>
+
+    public String getNombre() {
+<span class="nc" id="L95">        return &quot;REY SOMBRÍO&quot;;</span>
+    }
+
+    public int getFase() {
+<span class="nc" id="L99">        return fase;</span>
+    }
+
+    public boolean estaEntrando() {
+<span class="nc bnc" id="L103" title="All 2 branches missed.">        return estado == Estado.ENTRADA;</span>
+    }
+
+    /** 2 o 3 si el jefe espera el diálogo de cambio de fase; 0 si no. */
+    public int getDialogoPendiente() {
+<span class="nc" id="L108">        return dialogoPendiente;</span>
+    }
+
+    /** Termina el diálogo de fase: la barra se vuelve a llenar y sigue la pelea. */
+    public void empezarFase() {
+<span class="nc" id="L113">        dialogoPendiente = 0;</span>
+<span class="nc" id="L114">        vidaMaxima = VIDA_FASE[fase - 1];</span>
+<span class="nc" id="L115">        vida = 0;</span>
+<span class="nc" id="L116">        cambiar(Estado.RELLENAR, 1.8f);</span>
+<span class="nc" id="L117">        Sonido.reproducir(&quot;jefe_rugido&quot;, 1f, false);</span>
+<span class="nc" id="L118">    }</span>
+
+    /** ¿La barra se está llenando? */
+    public boolean rellenando() {
+<span class="nc bnc" id="L122" title="All 2 branches missed.">        return estado == Estado.RELLENAR;</span>
+    }
+
+    /** Lo llama la pantalla cuando termina el diálogo. */
+    public void empezarPelea() {
+<span class="nc" id="L127">        puedeEmpezar = true;</span>
+<span class="nc" id="L128">    }</span>
+
+    /** Ya cayó al suelo de la arena (para empezar el diálogo). */
+    public boolean haAterrizado() {
+<span class="nc" id="L132">        return aterrizo;</span>
+    }
+
+    public String getFrase() {
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        return tiempoFrase &gt; 0f ? frase : null;</span>
+    }
+
+    public float getTiempoFrase() {
+<span class="nc" id="L140">        return tiempoFrase;</span>
+    }
+
+    private void decir(String texto, float duracion) {
+<span class="nc" id="L144">        frase = texto;</span>
+<span class="nc" id="L145">        tiempoFrase = duracion;</span>
+<span class="nc" id="L146">    }</span>
+
+    // ------------------------------------------------------------------
+    // Inteligencia
+    // ------------------------------------------------------------------
+    @Override
+    protected void actualizarIA(float delta, Personaje p, Combate c) {
+<span class="nc" id="L153">        tiempoEstado += delta;</span>
+<span class="nc" id="L154">        tiempoFrase = Math.max(0f, tiempoFrase - delta);</span>
+<span class="nc" id="L155">        float dx = distanciaX(p);</span>
+<span class="nc" id="L156">        float objetivoEspada = -20f;</span>
+<span class="nc" id="L157">        float objetivoAgachar = 0f;</span>
+<span class="nc" id="L158">        float objetivoVisibilidad = 1f;</span>
+
+        // Humo de sombra que sale de la armadura todo el tiempo
+<span class="nc bnc" id="L161" title="All 8 branches missed.">        if (aterrizo &amp;&amp; visibilidad &gt; 0.3f &amp;&amp; MathUtils.randomBoolean(fase == 1 ? 0.35f : 0.7f)) {</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">            Color humo = fase == 1 ? Color.valueOf(&quot;3a2350&quot;) : Color.valueOf(&quot;5a1a2a&quot;);</span>
+<span class="nc" id="L163">            c.efectos.particula(x + MathUtils.random(ancho * 0.2f, ancho * 0.8f), y + MathUtils.random(alto * 0.3f, alto * 0.8f),</span>
+<span class="nc" id="L164">                MathUtils.random(-20f, 20f), MathUtils.random(40f, 90f), MathUtils.random(0.6f, 1.1f),</span>
+<span class="nc" id="L165">                MathUtils.random(6f, 11f), humo, 0f, false);</span>
+        }
+<span class="nc bnc" id="L167" title="All 4 branches missed.">        if (fase &gt;= 2 &amp;&amp; MathUtils.randomBoolean(0.4f)) {   // chispas de la corona en llamas</span>
+<span class="nc" id="L168">            c.efectos.particula(centroX() + MathUtils.random(-14f, 14f), y + alto + 4f,</span>
+<span class="nc" id="L169">                MathUtils.random(-15f, 15f), MathUtils.random(60f, 120f), 0.4f, 4f, LAVA, 0f, true);</span>
+        }
+<span class="nc" id="L171">        siervos.removeIf(Enemigo::debeEliminarse);</span>
+
+<span class="nc bnc" id="L173" title="All 30 branches missed.">        switch (estado) {</span>
+            case ENTRADA:
+<span class="nc bnc" id="L175" title="All 2 branches missed.">                if (!aterrizo) {</span>
+<span class="nc" id="L176">                    velocidadY -= 1500f * delta;</span>
+<span class="nc" id="L177">                    y += velocidadY * delta;</span>
+<span class="nc bnc" id="L178" title="All 2 branches missed.">                    if (y &lt;= suelo) {</span>
+<span class="nc" id="L179">                        y = suelo;</span>
+<span class="nc" id="L180">                        aterrizo = true;</span>
+<span class="nc" id="L181">                        tiempoEstado = 0f;</span>
+<span class="nc" id="L182">                        c.efectos.temblar(14f, 0.5f);</span>
+<span class="nc" id="L183">                        c.efectos.polvo(centroX(), suelo, 30, Color.valueOf(&quot;6a5a7a&quot;));</span>
+<span class="nc" id="L184">                        c.efectos.estallido(centroX(), suelo + 10, 30, LAVA, 380f, 7f);</span>
+<span class="nc" id="L185">                        Sonido.reproducir(&quot;impacto&quot;, 1f, false);</span>
+                    }
+<span class="nc" id="L187">                    objetivoEspada = 150f;</span>
+                } else {
+<span class="nc bnc" id="L189" title="All 2 branches missed.">                    objetivoAgachar = tiempoEstado &lt; 0.3f ? 1f : 0f;</span>
+<span class="nc bnc" id="L190" title="All 4 branches missed.">                    if (tiempoEstado &gt; 1.4f &amp;&amp; puedeEmpezar) {</span>
+<span class="nc" id="L191">                        cambiar(Estado.CAMINAR, MathUtils.random(0.6f, 1.0f));</span>
+                    }
+                }
+<span class="nc bnc" id="L194" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L195">                break;</span>
+
+            case CAMINAR: {
+<span class="nc bnc" id="L198" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">                float vel = fase == 1 ? 80f : 120f;</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">                if (Math.abs(dx) &gt; 90f) {</span>
+<span class="nc" id="L201">                    x += Math.signum(dx) * vel * delta;</span>
+                }
+<span class="nc bnc" id="L203" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L204">                    elegirAtaque(dx);</span>
+                }
+                break;
+            }
+
+            case PREP_EMBESTIDA:
+<span class="nc bnc" id="L210" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc bnc" id="L211" title="All 2 branches missed.">                direccionCarga = mirandoDerecha ? 1f : -1f;</span>
+<span class="nc" id="L212">                objetivoEspada = -85f;</span>
+<span class="nc" id="L213">                objetivoAgachar = 0.8f;</span>
+<span class="nc" id="L214">                x += MathUtils.sin(tiempoEstado * 70f) * 1.2f;</span>
+<span class="nc bnc" id="L215" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.3f)) {</span>
+<span class="nc" id="L216">                    c.efectos.polvo(centroX() - direccionCarga * 30f, suelo, 1, Color.valueOf(&quot;6a5a7a&quot;));</span>
+                }
+<span class="nc bnc" id="L218" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L219">                    rebotes = 0;</span>
+<span class="nc" id="L220">                    cambiar(Estado.EMBESTIDA, 99f);</span>
+<span class="nc" id="L221">                    Sonido.reproducir(&quot;embestida&quot;, 1f, false);</span>
+                }
+                break;
+
+            case EMBESTIDA: {
+<span class="nc" id="L226">                objetivoEspada = -92f;</span>
+<span class="nc" id="L227">                objetivoAgachar = 0.5f;</span>
+<span class="nc bnc" id="L228" title="All 2 branches missed.">                x += direccionCarga * (fase == 1 ? 720f : 880f) * delta;</span>
+<span class="nc bnc" id="L229" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.7f)) {</span>
+<span class="nc" id="L230">                    c.efectos.polvo(centroX() - direccionCarga * 40f, suelo, 1, Color.valueOf(&quot;6a5a7a&quot;));</span>
+                }
+<span class="nc bnc" id="L232" title="All 8 branches missed.">                boolean choco = (direccionCarga &lt; 0 &amp;&amp; x &lt;= 6f) || (direccionCarga &gt; 0 &amp;&amp; x + ancho &gt;= anchoArena - 6f);</span>
+<span class="nc bnc" id="L233" title="All 6 branches missed.">                if (choco &amp;&amp; fase == 3 &amp;&amp; rebotes == 0) {</span>
+                    // En la fase 3 rebota una vez y vuelve a cargar
+<span class="nc" id="L235">                    rebotes = 1;</span>
+<span class="nc" id="L236">                    direccionCarga = -direccionCarga;</span>
+<span class="nc bnc" id="L237" title="All 2 branches missed.">                    mirandoDerecha = direccionCarga &gt; 0;</span>
+<span class="nc" id="L238">                    c.efectos.temblar(8f, 0.3f);</span>
+<span class="nc" id="L239">                    Sonido.reproducir(&quot;impacto&quot;, 0.8f, false);</span>
+<span class="nc" id="L240">                    choco = false;</span>
+                }
+<span class="nc bnc" id="L242" title="All 2 branches missed.">                if (choco) {</span>
+<span class="nc" id="L243">                    c.efectos.temblar(12f, 0.4f);</span>
+<span class="nc bnc" id="L244" title="All 2 branches missed.">                    c.efectos.estallido(direccionCarga &gt; 0 ? anchoArena - 10f : 10f, suelo + 60f, 30,</span>
+<span class="nc" id="L245">                        Color.valueOf(&quot;b8a0d0&quot;), 380f, 7f);</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">                    cambiar(Estado.ATURDIDO, fase == 1 ? 1.4f : 1.0f);</span>
+<span class="nc" id="L247">                    Sonido.reproducir(&quot;impacto&quot;, 1f, false);</span>
+                }
+                break;
+            }
+
+            case ATURDIDO:
+<span class="nc" id="L253">                objetivoEspada = 60f;</span>
+<span class="nc" id="L254">                objetivoAgachar = 0.6f;</span>
+<span class="nc bnc" id="L255" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L256">                    cambiar(Estado.RECUPERAR, 0.3f);</span>
+                }
+                break;
+
+            case PREP_SALTO:
+<span class="nc bnc" id="L261" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L262">                objetivoAgachar = 1f;</span>
+<span class="nc" id="L263">                objetivoEspada = 130f;</span>
+<span class="nc bnc" id="L264" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L265">                    saltoInicioX = x;</span>
+<span class="nc" id="L266">                    float objetivo = p.getX() + p.getAncho() / 2f - ancho / 2f;</span>
+<span class="nc" id="L267">                    saltoDestinoX = MathUtils.clamp(objetivo, 0f, anchoArena - ancho);</span>
+<span class="nc bnc" id="L268" title="All 2 branches missed.">                    cambiar(Estado.SALTO, fase == 1 ? 0.95f : 0.8f);</span>
+<span class="nc" id="L269">                    Sonido.reproducir(&quot;salto&quot;, 1f, false);</span>
+<span class="nc" id="L270">                }</span>
+                break;
+
+            case SALTO: {
+<span class="nc" id="L274">                float k = Math.min(1f, tiempoEstado / duracionEstado);</span>
+<span class="nc" id="L275">                x = MathUtils.lerp(saltoInicioX, saltoDestinoX, k);</span>
+<span class="nc" id="L276">                y = suelo + 4f * 330f * k * (1f - k);</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">                objetivoEspada = k &lt; 0.7f ? 160f : -60f;</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">                if (k &gt;= 1f) {</span>
+<span class="nc" id="L279">                    y = suelo;</span>
+<span class="nc" id="L280">                    aterrizar(c);</span>
+<span class="nc" id="L281">                    cambiar(Estado.RECUPERAR, 0.75f);</span>
+                }
+                break;
+            }
+
+            case PREP_ORBES:
+<span class="nc bnc" id="L287" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L288">                objetivoEspada = 5f;</span>
+<span class="nc bnc" id="L289" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L290">                    float ang = MathUtils.random(MathUtils.PI2);</span>
+<span class="nc" id="L291">                    c.efectos.particula(puntaX() + MathUtils.cos(ang) * 50f, puntaY() + MathUtils.sin(ang) * 50f,</span>
+<span class="nc" id="L292">                        -MathUtils.cos(ang) * 150f, -MathUtils.sin(ang) * 150f, 0.33f, 5f, paleta.magia, 0f, true);</span>
+                }
+<span class="nc bnc" id="L294" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L295">                    disparosHechos = 0;</span>
+<span class="nc" id="L296">                    cambiar(Estado.ORBES, 0f);</span>
+                }
+<span class="nc bnc" id="L298" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.02f) {</span>
+<span class="nc" id="L299">                    Sonido.reproducir(&quot;carga_magica&quot;, 0.6f, false);</span>
+                }
+                break;
+
+            case ORBES: {
+<span class="nc bnc" id="L304" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L305">                objetivoEspada = -40f;</span>
+<span class="nc bnc" id="L306" title="All 2 branches missed.">                int rafagas = fase == 1 ? 1 : 2;</span>
+<span class="nc bnc" id="L307" title="All 4 branches missed.">                if (disparosHechos &lt; rafagas &amp;&amp; tiempoEstado &gt;= disparosHechos * 0.45f) {</span>
+<span class="nc bnc" id="L308" title="All 2 branches missed.">                    abanico(p, c, fase == 1 ? 5 : 7);</span>
+<span class="nc" id="L309">                    disparosHechos++;</span>
+                }
+<span class="nc bnc" id="L311" title="All 4 branches missed.">                if (disparosHechos &gt;= rafagas &amp;&amp; tiempoEstado &gt; rafagas * 0.45f) {</span>
+<span class="nc" id="L312">                    cambiar(Estado.RECUPERAR, 0.6f);</span>
+                }
+                break;
+            }
+
+            case PREP_LLUVIA:
+<span class="nc" id="L318">                objetivoEspada = 0f;</span>
+<span class="nc bnc" id="L319" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.05f) {</span>
+<span class="nc" id="L320">                    c.efectos.destellar(LAVA, 0.3f);</span>
+<span class="nc" id="L321">                    Sonido.reproducir(&quot;carga_magica&quot;, 0.8f, false);</span>
+                }
+<span class="nc bnc" id="L323" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.8f)) {</span>
+<span class="nc" id="L324">                    c.efectos.particula(puntaX() + MathUtils.random(-6f, 6f), puntaY(),</span>
+<span class="nc" id="L325">                        MathUtils.random(-40f, 40f), MathUtils.random(250f, 450f), 0.6f, 6f, LAVA, 0f, true);</span>
+                }
+<span class="nc bnc" id="L327" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L328">                    meteorosLanzados = 0;</span>
+<span class="nc" id="L329">                    cambiar(Estado.LLUVIA, 1.4f);</span>
+                }
+                break;
+
+            case LLUVIA:
+<span class="nc" id="L334">                objetivoEspada = 0f;</span>
+<span class="nc bnc" id="L335" title="All 4 branches missed.">                if (meteorosLanzados &lt; 8 &amp;&amp; tiempoEstado &gt;= meteorosLanzados * 0.17f) {</span>
+<span class="nc bnc" id="L336" title="All 2 branches missed.">                    float mx = meteorosLanzados == 0</span>
+<span class="nc" id="L337">                        ? p.getX() + p.getAncho() / 2f</span>
+<span class="nc" id="L338">                        : MathUtils.random(40f, anchoArena - 40f);</span>
+<span class="nc" id="L339">                    c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.METEORO,</span>
+<span class="nc" id="L340">                        mx, altoArena + 60f, MathUtils.random(-30f, 30f), -120f, 17f, LAVA, suelo));</span>
+<span class="nc" id="L341">                    meteorosLanzados++;</span>
+                }
+<span class="nc bnc" id="L343" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L344">                    cambiar(Estado.RECUPERAR, 0.8f);</span>
+                }
+                break;
+
+            case PREP_PILARES:
+<span class="nc bnc" id="L349" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L350">                objetivoEspada = 150f;</span>
+<span class="nc" id="L351">                objetivoAgachar = 0.4f;</span>
+<span class="nc bnc" id="L352" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+                    // Clava la espada: una fila de pilares avanza hacia el jugador
+<span class="nc bnc" id="L354" title="All 2 branches missed.">                    float dir = mirandoDerecha ? 1f : -1f;</span>
+<span class="nc bnc" id="L355" title="All 2 branches missed.">                    int cantidad = fase == 1 ? 6 : 8;</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">                    for (int i = 0; i &lt; cantidad; i++) {</span>
+<span class="nc" id="L357">                        float px = centroX() + dir * (110f + i * 95f);</span>
+<span class="nc bnc" id="L358" title="All 4 branches missed.">                        if (px &gt; 20f &amp;&amp; px &lt; anchoArena - 20f) {</span>
+<span class="nc" id="L359">                            c.proyectiles.add(ProyectilEnemigo.pilar(px, suelo, i * 0.12f, paleta.magia));</span>
+                        }
+                    }
+<span class="nc bnc" id="L362" title="All 2 branches missed.">                    if (fase &gt;= 2) {   // y tres más justo donde está el jugador</span>
+<span class="nc" id="L363">                        float jx = p.getX() + p.getAncho() / 2f;</span>
+<span class="nc bnc" id="L364" title="All 2 branches missed.">                        for (int i = -1; i &lt;= 1; i++) {</span>
+<span class="nc" id="L365">                            c.proyectiles.add(ProyectilEnemigo.pilar(jx + i * 70f, suelo, 0.5f + Math.abs(i) * 0.1f, paleta.magia));</span>
+                        }
+                    }
+<span class="nc" id="L368">                    c.efectos.temblar(8f, 0.3f);</span>
+<span class="nc" id="L369">                    c.efectos.polvo(mundoX(22f * U), suelo, 14, Color.valueOf(&quot;6a5a7a&quot;));</span>
+<span class="nc" id="L370">                    Sonido.reproducir(&quot;impacto&quot;, 0.8f, false);</span>
+<span class="nc" id="L371">                    cambiar(Estado.PILARES, 1.2f);</span>
+<span class="nc" id="L372">                }</span>
+                break;
+
+            case PILARES:
+<span class="nc" id="L376">                objetivoEspada = -150f;</span>
+<span class="nc" id="L377">                objetivoAgachar = 0.6f;</span>
+<span class="nc bnc" id="L378" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L379">                    cambiar(Estado.RECUPERAR, 0.6f);</span>
+                }
+                break;
+
+            case PREP_RAYO: {
+<span class="nc bnc" id="L384" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L385">                objetivoEspada = -88f;</span>
+<span class="nc bnc" id="L386" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.02f) {</span>
+                    // Apunta a la altura donde está el jugador: hay que cambiar de nivel para esquivarlo
+<span class="nc" id="L388">                    float alturaJugador = p.getY() - suelo;</span>
+                    float base;
+<span class="nc bnc" id="L390" title="All 2 branches missed.">                    if (alturaJugador &lt; 60f) {</span>
+<span class="nc" id="L391">                        base = 8f;</span>
+<span class="nc bnc" id="L392" title="All 2 branches missed.">                    } else if (alturaJugador &lt; 180f) {</span>
+<span class="nc" id="L393">                        base = 125f;</span>
+<span class="nc bnc" id="L394" title="All 2 branches missed.">                    } else if (alturaJugador &lt; 300f) {</span>
+<span class="nc" id="L395">                        base = 235f;</span>
+                    } else {
+<span class="nc" id="L397">                        base = 345f;</span>
+                    }
+<span class="nc" id="L399">                    rayoY0 = suelo + base;</span>
+<span class="nc" id="L400">                    rayoY1 = rayoY0 + 50f;</span>
+<span class="nc" id="L401">                    Sonido.reproducir(&quot;carga_magica&quot;, 1f, false);</span>
+                }
+<span class="nc bnc" id="L403" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.8f)) {</span>
+<span class="nc" id="L404">                    float ang = MathUtils.random(MathUtils.PI2);</span>
+<span class="nc" id="L405">                    c.efectos.particula(puntaX() + MathUtils.cos(ang) * 60f, puntaY() + MathUtils.sin(ang) * 60f,</span>
+<span class="nc" id="L406">                        -MathUtils.cos(ang) * 200f, -MathUtils.sin(ang) * 200f, 0.3f, 5f, paleta.ojos, 0f, true);</span>
+                }
+<span class="nc bnc" id="L408" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L409">                    rayoGolpeo = false;</span>
+<span class="nc" id="L410">                    cambiar(Estado.RAYO, 0.6f);</span>
+<span class="nc" id="L411">                    c.efectos.temblar(9f, 0.6f);</span>
+<span class="nc" id="L412">                    c.efectos.destellar(paleta.ojos, 0.25f);</span>
+<span class="nc" id="L413">                    Sonido.reproducir(&quot;explosion&quot;, 1f, false);</span>
+<span class="nc" id="L414">                    Sonido.reproducir(&quot;onda&quot;, 1f, false);</span>
+                }
+                break;
+            }
+
+            case RAYO:
+<span class="nc" id="L420">                objetivoEspada = -88f;</span>
+<span class="nc bnc" id="L421" title="All 6 branches missed.">                if (!rayoGolpeo &amp;&amp; p.getY() &lt; rayoY1 &amp;&amp; p.getY() + p.getAlto() &gt; rayoY0) {</span>
+<span class="nc" id="L422">                    rayoGolpeo = c.herirJugador(p, centroX(), 380f);</span>
+                }
+<span class="nc bnc" id="L424" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.9f)) {</span>
+<span class="nc" id="L425">                    c.efectos.particula(MathUtils.random(anchoArena), MathUtils.random(rayoY0, rayoY1),</span>
+<span class="nc" id="L426">                        MathUtils.random(-200f, 200f), MathUtils.random(-40f, 40f), 0.3f, 5f, Color.WHITE, 0f, true);</span>
+                }
+<span class="nc bnc" id="L428" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L429">                    cambiar(Estado.RECUPERAR, 0.6f);</span>
+                }
+                break;
+
+            case DESVANECER:
+<span class="nc" id="L434">                objetivoVisibilidad = 0f;</span>
+<span class="nc" id="L435">                objetivoEspada = 40f;</span>
+<span class="nc bnc" id="L436" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.9f)) {</span>
+<span class="nc" id="L437">                    c.efectos.particula(x + MathUtils.random(ancho), y + MathUtils.random(alto),</span>
+<span class="nc" id="L438">                        MathUtils.random(-30f, 30f), MathUtils.random(30f, 120f), 0.6f, 9f, Color.valueOf(&quot;2a1a3a&quot;), 0f, false);</span>
+                }
+<span class="nc bnc" id="L440" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+                    // Aparecerá a la espalda del jugador
+<span class="nc bnc" id="L442" title="All 2 branches missed.">                    float lado = p.estaMirandoDerecha() ? -1f : 1f;</span>
+<span class="nc" id="L443">                    float destino = p.getX() + p.getAncho() / 2f + lado * 150f - ancho / 2f;</span>
+<span class="nc bnc" id="L444" title="All 4 branches missed.">                    if (destino &lt; 0f || destino &gt; anchoArena - ancho) {</span>
+<span class="nc" id="L445">                        destino = p.getX() + p.getAncho() / 2f - lado * 150f - ancho / 2f;</span>
+                    }
+<span class="nc" id="L447">                    destinoSombra = MathUtils.clamp(destino, 0f, anchoArena - ancho);</span>
+<span class="nc bnc" id="L448" title="All 2 branches missed.">                    cambiar(Estado.OCULTO, fase == 1 ? 0.6f : 0.4f);</span>
+<span class="nc" id="L449">                }</span>
+                break;
+
+            case OCULTO:
+<span class="nc" id="L453">                objetivoVisibilidad = 0f;</span>
+<span class="nc bnc" id="L454" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L455">                    x = destinoSombra;</span>
+<span class="nc" id="L456">                    y = suelo;</span>
+<span class="nc bnc" id="L457" title="All 4 branches missed.">                    mirandoDerecha = dx &gt; 0f || (p.getX() &gt; x);</span>
+<span class="nc bnc" id="L458" title="All 2 branches missed.">                    mirandoDerecha = p.getX() + p.getAncho() / 2f &gt; x + ancho / 2f;</span>
+<span class="nc" id="L459">                    c.efectos.estallido(centroX(), y + alto / 2f, 26, Color.valueOf(&quot;4a2a6a&quot;), 300f, 8f);</span>
+<span class="nc" id="L460">                    Sonido.reproducir(&quot;teletransporte&quot;, 1f, false);</span>
+<span class="nc" id="L461">                    cambiar(Estado.APARECER, 0.2f);</span>
+                }
+                break;
+
+            case APARECER:
+<span class="nc" id="L466">                objetivoVisibilidad = 1f;</span>
+<span class="nc" id="L467">                objetivoEspada = 130f;</span>
+<span class="nc bnc" id="L468" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc bnc" id="L469" title="All 2 branches missed.">                    cambiar(Estado.PREP_TAJO, fase == 1 ? 0.38f : 0.28f);</span>
+                }
+                break;
+
+            case PREP_TAJO:
+<span class="nc" id="L474">                objetivoEspada = 140f;</span>
+<span class="nc" id="L475">                objetivoAgachar = 0.3f;</span>
+<span class="nc bnc" id="L476" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L477">                    tajoAplicado = false;</span>
+<span class="nc" id="L478">                    cambiar(Estado.TAJO, 0.22f);</span>
+<span class="nc" id="L479">                    Sonido.reproducir(&quot;espadazo&quot;, 1f, false);</span>
+<span class="nc" id="L480">                    Sonido.reproducir(&quot;embestida&quot;, 0.6f, false);</span>
+                }
+                break;
+
+            case TAJO: {
+<span class="nc" id="L485">                objetivoEspada = -110f;</span>
+<span class="nc bnc" id="L486" title="All 2 branches missed.">                if (!tajoAplicado) {</span>
+<span class="nc bnc" id="L487" title="All 2 branches missed.">                    float hx = mirandoDerecha ? x + ancho * 0.5f : x + ancho * 0.5f - 190f;</span>
+<span class="nc bnc" id="L488" title="All 4 branches missed.">                    boolean toca = p.getX() &lt; hx + 190f &amp;&amp; p.getX() + p.getAncho() &gt; hx</span>
+<span class="nc bnc" id="L489" title="All 4 branches missed.">                        &amp;&amp; p.getY() &lt; y + alto * 0.7f &amp;&amp; p.getY() + p.getAlto() &gt; y;</span>
+<span class="nc bnc" id="L490" title="All 2 branches missed.">                    if (toca) {</span>
+<span class="nc" id="L491">                        tajoAplicado = c.herirJugador(p, centroX(), 520f);</span>
+                    }
+                }
+<span class="nc bnc" id="L494" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L495">                    cambiar(Estado.RECUPERAR, 0.75f);</span>
+                }
+                break;
+            }
+
+            case PREP_INVOCAR:
+<span class="nc" id="L501">                objetivoEspada = 0f;</span>
+<span class="nc bnc" id="L502" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.02f) {</span>
+<span class="nc bnc" id="L503" title="All 2 branches missed.">                    for (int i = 0; i &lt; circulosInvocacion.length; i++) {</span>
+<span class="nc" id="L504">                        circulosInvocacion[i] = anchoArena * (0.12f + 0.76f * i / (circulosInvocacion.length - 1f));</span>
+                    }
+<span class="nc" id="L506">                    decir(&quot;¡LEVÁNTENSE, MIS SIERVOS!&quot;, 2f);</span>
+<span class="nc" id="L507">                    Sonido.reproducir(&quot;carga_magica&quot;, 1f, false);</span>
+                }
+<span class="nc bnc" id="L509" title="All 2 branches missed.">                for (int i = 0; i &lt; circulosInvocacion.length; i++) {</span>
+<span class="nc bnc" id="L510" title="All 2 branches missed.">                    if (!circuloActivo(i)) {</span>
+<span class="nc" id="L511">                        continue;</span>
+                    }
+<span class="nc" id="L513">                    float cx = circulosInvocacion[i];</span>
+<span class="nc bnc" id="L514" title="All 2 branches missed.">                    if (MathUtils.randomBoolean(0.5f)) {</span>
+<span class="nc" id="L515">                        c.efectos.particula(cx + MathUtils.random(-40f, 40f), suelo, 0f, MathUtils.random(60f, 160f),</span>
+                            0.6f, 5f, paleta.magia, 0f, true);
+                    }
+                }
+<span class="nc bnc" id="L519" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L520">                    int creados = 0;</span>
+<span class="nc bnc" id="L521" title="All 4 branches missed.">                    for (int i = 0; i &lt; circulosInvocacion.length &amp;&amp; creados &lt; siervosPorInvocar; i++) {</span>
+<span class="nc bnc" id="L522" title="All 4 branches missed.">                        if (!circuloActivo(i) || siervos.size() &gt;= MAX_SIERVOS) {</span>
+<span class="nc" id="L523">                            continue;</span>
+                        }
+<span class="nc" id="L525">                        float cx = circulosInvocacion[i];</span>
+<span class="nc bnc" id="L526" title="All 4 branches missed.">                        Enemigo s = (fase == 3 &amp;&amp; creados % 2 == 1)</span>
+<span class="nc" id="L527">                            ? new EnemigoDistancia(cx - 20f, suelo, 20f, anchoArena - 20f, PaletaEnemigo.sombra())</span>
+<span class="nc" id="L528">                            : new EnemigoCuerpoACuerpo(cx - 22f, suelo, 20f, anchoArena - 20f, PaletaEnemigo.sombra());</span>
+<span class="nc" id="L529">                        siervos.add(s);</span>
+<span class="nc" id="L530">                        c.enemigosNuevos.add(s);</span>
+<span class="nc" id="L531">                        c.efectos.estallido(cx, suelo + 30f, 24, paleta.magia, 260f, 7f);</span>
+<span class="nc" id="L532">                        creados++;</span>
+                    }
+<span class="nc" id="L534">                    Sonido.reproducir(&quot;portal&quot;, 1f, false);</span>
+<span class="nc" id="L535">                    cambiar(Estado.RECUPERAR, 0.6f);</span>
+<span class="nc" id="L536">                }</span>
+                break;
+
+            case CAMBIO_FASE:
+                // De rodillas, esperando a que termine el diálogo
+<span class="nc" id="L541">                objetivoAgachar = 1f;</span>
+<span class="nc" id="L542">                objetivoEspada = -160f;</span>
+<span class="nc bnc" id="L543" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.8f)) {</span>
+<span class="nc" id="L544">                    c.efectos.chispas(centroX() + MathUtils.random(-40f, 40f), y + MathUtils.random(alto),</span>
+                        1, paleta.magia, 120f);
+                }
+                break;
+
+            case RELLENAR: {
+<span class="nc" id="L550">                objetivoEspada = 170f;</span>
+<span class="nc" id="L551">                float k = Math.min(1f, tiempoEstado / duracionEstado);</span>
+<span class="nc" id="L552">                vida = Math.max(1, Math.round(vidaMaxima * k));</span>
+<span class="nc bnc" id="L553" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.9f)) {</span>
+<span class="nc" id="L554">                    float ang = MathUtils.random(MathUtils.PI2);</span>
+<span class="nc" id="L555">                    c.efectos.particula(centroX() + MathUtils.cos(ang) * 160f, y + alto / 2f + MathUtils.sin(ang) * 160f,</span>
+<span class="nc" id="L556">                        -MathUtils.cos(ang) * 260f, -MathUtils.sin(ang) * 260f, 0.6f, 6f,</span>
+<span class="nc bnc" id="L557" title="All 2 branches missed.">                        fase == 3 ? Color.valueOf(&quot;b04dff&quot;) : paleta.ojos, 0f, true);</span>
+                }
+<span class="nc bnc" id="L559" title="All 2 branches missed.">                if (k &gt;= 1f) {</span>
+<span class="nc" id="L560">                    vida = vidaMaxima;</span>
+<span class="nc" id="L561">                    c.efectos.temblar(10f, 0.4f);</span>
+<span class="nc" id="L562">                    cambiar(Estado.CAMINAR, 0.4f);</span>
+                }
+                break;
+            }
+
+            case PREP_TORMENTA:
+<span class="nc" id="L568">                objetivoEspada = 0f;</span>
+<span class="nc bnc" id="L569" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.02f) {</span>
+<span class="nc" id="L570">                    decir(&quot;¡QUE LLUEVAN ESPADAS!&quot;, 1.6f);</span>
+<span class="nc" id="L571">                    Sonido.reproducir(&quot;carga_magica&quot;, 1f, false);</span>
+                }
+<span class="nc bnc" id="L573" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L574">                    espadasLanzadas = 0;</span>
+<span class="nc" id="L575">                    cambiar(Estado.TORMENTA, 2.2f);</span>
+                }
+                break;
+
+            case TORMENTA: {
+<span class="nc" id="L580">                objetivoEspada = 0f;</span>
+                // Oleadas que cubren la sala dejando siempre un hueco libre
+<span class="nc" id="L582">                int oleada = (int) (tiempoEstado / 0.7f);</span>
+<span class="nc bnc" id="L583" title="All 4 branches missed.">                if (oleada &lt; 3 &amp;&amp; espadasLanzadas &lt;= oleada) {</span>
+<span class="nc" id="L584">                    espadasLanzadas = oleada + 1;</span>
+<span class="nc" id="L585">                    float hueco = MathUtils.random(0.15f, 0.85f) * anchoArena;</span>
+<span class="nc bnc" id="L586" title="All 2 branches missed.">                    for (float sx = 30f; sx &lt; anchoArena - 20f; sx += 85f) {</span>
+<span class="nc bnc" id="L587" title="All 2 branches missed.">                        if (Math.abs(sx - hueco) &gt; 110f) {</span>
+<span class="nc" id="L588">                            c.proyectiles.add(ProyectilEnemigo.espada(sx, altoArena, suelo,</span>
+<span class="nc" id="L589">                                MathUtils.random(0f, 0.15f), Color.valueOf(&quot;b04dff&quot;)));</span>
+                        }
+                    }
+<span class="nc" id="L592">                    Sonido.reproducir(&quot;teletransporte&quot;, 0.6f, true);</span>
+                }
+<span class="nc bnc" id="L594" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L595">                    cambiar(Estado.RECUPERAR, 0.5f);</span>
+                }
+                break;
+            }
+
+            case PREP_MAREA:
+<span class="nc" id="L601">                objetivoEspada = 150f;</span>
+<span class="nc" id="L602">                objetivoAgachar = 0.5f;</span>
+<span class="nc bnc" id="L603" title="All 2 branches missed.">                if (tiempoEstado &lt; 0.02f) {</span>
+<span class="nc" id="L604">                    decir(&quot;¡AHÓGATE EN LA OSCURIDAD!&quot;, 1.6f);</span>
+                }
+<span class="nc bnc" id="L606" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L607">                    c.efectos.polvo(MathUtils.random(anchoArena), suelo, 1, Color.valueOf(&quot;3a1a4a&quot;));</span>
+                }
+<span class="nc bnc" id="L609" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+                    // Una marea alta que cruza toda la sala: hay que estar en una plataforma
+<span class="nc bnc" id="L611" title="All 2 branches missed.">                    float desde = mirandoDerecha ? -60f : anchoArena + 60f;</span>
+<span class="nc bnc" id="L612" title="All 2 branches missed.">                    float vel = mirandoDerecha ? 360f : -360f;</span>
+<span class="nc bnc" id="L613" title="All 2 branches missed.">                    for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc bnc" id="L614" title="All 2 branches missed.">                        float off = (mirandoDerecha ? -1f : 1f) * i * 55f;</span>
+<span class="nc" id="L615">                        c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.ONDA,</span>
+<span class="nc" id="L616">                            desde + off, suelo, vel, 0f, 68f, Color.valueOf(&quot;6a2a9a&quot;), suelo));</span>
+                    }
+<span class="nc" id="L618">                    c.efectos.temblar(10f, 1.2f);</span>
+<span class="nc" id="L619">                    Sonido.reproducir(&quot;embestida&quot;, 1f, false);</span>
+<span class="nc" id="L620">                    Sonido.reproducir(&quot;onda&quot;, 1f, false);</span>
+<span class="nc" id="L621">                    cambiar(Estado.RECUPERAR, 1.4f);</span>
+<span class="nc" id="L622">                }</span>
+                break;
+
+            case PREP_GUIADOS:
+<span class="nc bnc" id="L626" title="All 2 branches missed.">                mirandoDerecha = dx &gt; 0f;</span>
+<span class="nc" id="L627">                objetivoEspada = 5f;</span>
+<span class="nc bnc" id="L628" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc bnc" id="L629" title="All 2 branches missed.">                    for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L630">                        float ang = MathUtils.PI / 2f + (i - 1) * 0.6f;</span>
+<span class="nc" id="L631">                        c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.ORBE, puntaX(), puntaY(),</span>
+<span class="nc" id="L632">                            MathUtils.cos(ang) * 230f, MathUtils.sin(ang) * 230f, 12f,</span>
+<span class="nc" id="L633">                            Color.valueOf(&quot;b04dff&quot;), 0f).guiado(2.6f));</span>
+                    }
+<span class="nc" id="L635">                    c.efectos.chispas(puntaX(), puntaY(), 20, Color.valueOf(&quot;b04dff&quot;), 300f);</span>
+<span class="nc" id="L636">                    Sonido.reproducir(&quot;enemigo_disparo&quot;, 1f, false);</span>
+<span class="nc" id="L637">                    cambiar(Estado.RECUPERAR, 0.8f);</span>
+                }
+                break;
+
+            case RECUPERAR:
+<span class="nc bnc" id="L642" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc bnc" id="L643" title="All 2 branches missed.">                    cambiar(Estado.CAMINAR, fase == 1 ? MathUtils.random(0.9f, 1.5f) : MathUtils.random(0.5f, 0.9f));</span>
+                }
+                break;
+
+            case RUGIDO:
+<span class="nc" id="L648">                objetivoEspada = 170f;</span>
+<span class="nc bnc" id="L649" title="All 2 branches missed.">                objetivoAgachar = tiempoEstado &lt; 0.25f ? 1f : 0f;</span>
+<span class="nc bnc" id="L650" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.7f)) {</span>
+<span class="nc" id="L651">                    c.efectos.chispas(centroX(), y + alto * 0.6f, 2, paleta.ojos, 420f);</span>
+                }
+<span class="nc bnc" id="L653" title="All 2 branches missed.">                if (tiempoEstado &gt;= duracionEstado) {</span>
+<span class="nc" id="L654">                    cambiar(Estado.CAMINAR, 0.4f);</span>
+                }
+                break;
+        }
+
+        // Daño por contacto (excepto aturdido o entrando)
+<span class="nc bnc" id="L660" title="All 18 branches missed.">        boolean daniaContacto = estado != Estado.ATURDIDO &amp;&amp; estado != Estado.RUGIDO</span>
+            &amp;&amp; estado != Estado.CAMBIO_FASE &amp;&amp; estado != Estado.RELLENAR
+            &amp;&amp; estado != Estado.DESVANECER &amp;&amp; estado != Estado.OCULTO &amp;&amp; estado != Estado.APARECER
+            &amp;&amp; (estado != Estado.ENTRADA || !aterrizo);
+<span class="nc bnc" id="L664" title="All 4 branches missed.">        if (daniaContacto &amp;&amp; tocaJugador(p)) {</span>
+<span class="nc bnc" id="L665" title="All 2 branches missed.">            float fuerza = estado == Estado.EMBESTIDA ? 650f : 420f;</span>
+<span class="nc" id="L666">            c.herirJugador(p, centroX(), fuerza);</span>
+        }
+
+        // Suavizar la pose
+<span class="nc" id="L670">        anguloEspada += (objetivoEspada - anguloEspada) * Math.min(1f, delta * 12f);</span>
+<span class="nc" id="L671">        agachar += (objetivoAgachar - agachar) * Math.min(1f, delta * 12f);</span>
+<span class="nc" id="L672">        visibilidad += (objetivoVisibilidad - visibilidad) * Math.min(1f, delta * 10f);</span>
+<span class="nc" id="L673">    }</span>
+
+    private boolean tocaJugador(Personaje p) {
+<span class="nc" id="L676">        float mx = ancho * 0.2f;</span>
+<span class="nc bnc" id="L677" title="All 4 branches missed.">        return p.getX() &lt; x + ancho - mx &amp;&amp; p.getX() + p.getAncho() &gt; x + mx</span>
+<span class="nc bnc" id="L678" title="All 4 branches missed.">            &amp;&amp; p.getY() &lt; y + alto * 0.65f &amp;&amp; p.getY() + p.getAlto() &gt; y;</span>
+    }
+
+    private void elegirAtaque(float dx) {
+<span class="nc" id="L682">        ataquesEnFase++;</span>
+        // Fase 3: después de cada 3 ataques invoca de 2 a 4 siervos
+<span class="nc bnc" id="L684" title="All 6 branches missed.">        if (fase == 3 &amp;&amp; ataquesEnFase % 4 == 0 &amp;&amp; siervos.size() &lt; MAX_SIERVOS) {</span>
+<span class="nc" id="L685">            siervosPorInvocar = MathUtils.random(2, 4);</span>
+<span class="nc" id="L686">            ultimoAtaque = Estado.PREP_INVOCAR;</span>
+<span class="nc" id="L687">            cambiar(Estado.PREP_INVOCAR, 1.0f);</span>
+<span class="nc" id="L688">            return;</span>
+        }
+<span class="nc" id="L690">        siervosPorInvocar = 2;</span>
+<span class="nc bnc" id="L691" title="All 2 branches missed.">        if (fase == 3) {</span>
+<span class="nc" id="L692">            Estado[] fase3 = {Estado.PREP_EMBESTIDA, Estado.PREP_SALTO, Estado.PREP_ORBES, Estado.PREP_LLUVIA,</span>
+                Estado.PREP_PILARES, Estado.PREP_RAYO, Estado.DESVANECER,
+                Estado.PREP_TORMENTA, Estado.PREP_MAREA, Estado.PREP_GUIADOS,
+                Estado.PREP_TORMENTA, Estado.PREP_MAREA, Estado.PREP_GUIADOS};
+            Estado e;
+            do {
+<span class="nc" id="L698">                e = fase3[MathUtils.random(fase3.length - 1)];</span>
+<span class="nc bnc" id="L699" title="All 2 branches missed.">            } while (e == ultimoAtaque);</span>
+<span class="nc" id="L700">            ultimoAtaque = e;</span>
+<span class="nc" id="L701">            iniciarAtaque(e, 0.62f);</span>
+<span class="nc" id="L702">            return;</span>
+        }
+<span class="nc bnc" id="L704" title="All 2 branches missed.">        Estado[] opciones = fase == 1</span>
+<span class="nc" id="L705">            ? new Estado[] {Estado.PREP_EMBESTIDA, Estado.PREP_SALTO, Estado.PREP_ORBES,</span>
+                            Estado.PREP_PILARES, Estado.PREP_RAYO, Estado.DESVANECER}
+<span class="nc" id="L707">            : new Estado[] {Estado.PREP_EMBESTIDA, Estado.PREP_SALTO, Estado.PREP_ORBES, Estado.PREP_LLUVIA,</span>
+                            Estado.PREP_PILARES, Estado.PREP_RAYO, Estado.DESVANECER, Estado.PREP_INVOCAR};
+        Estado elegido;
+        do {
+<span class="nc" id="L711">            elegido = opciones[MathUtils.random(opciones.length - 1)];</span>
+<span class="nc bnc" id="L712" title="All 6 branches missed.">        } while (elegido == ultimoAtaque || (elegido == Estado.PREP_INVOCAR &amp;&amp; siervos.size() &gt;= 2));</span>
+<span class="nc" id="L713">        ultimoAtaque = elegido;</span>
+
+<span class="nc bnc" id="L715" title="All 2 branches missed.">        iniciarAtaque(elegido, fase == 1 ? 1f : 0.72f);</span>
+<span class="nc" id="L716">    }</span>
+
+    private void iniciarAtaque(Estado elegido, float rapidez) {
+<span class="nc bnc" id="L719" title="All 11 branches missed.">        switch (elegido) {</span>
+<span class="nc" id="L720">            case PREP_EMBESTIDA: cambiar(elegido, 0.85f * rapidez); break;</span>
+<span class="nc" id="L721">            case PREP_SALTO:     cambiar(elegido, 0.55f * rapidez); break;</span>
+<span class="nc" id="L722">            case PREP_ORBES:     cambiar(elegido, 0.75f * rapidez); break;</span>
+<span class="nc" id="L723">            case PREP_PILARES:   cambiar(elegido, 0.6f * rapidez); break;</span>
+<span class="nc bnc" id="L724" title="All 2 branches missed.">            case PREP_RAYO:      cambiar(elegido, fase == 1 ? 1.15f : 0.9f); break;</span>
+<span class="nc" id="L725">            case DESVANECER:     cambiar(elegido, 0.45f); break;</span>
+<span class="nc" id="L726">            case PREP_INVOCAR:   cambiar(elegido, 1.1f); break;</span>
+<span class="nc" id="L727">            case PREP_TORMENTA:  cambiar(elegido, 0.7f); break;</span>
+<span class="nc" id="L728">            case PREP_MAREA:     cambiar(elegido, 1.1f); break;</span>
+<span class="nc" id="L729">            case PREP_GUIADOS:   cambiar(elegido, 0.7f); break;</span>
+<span class="nc" id="L730">            default:             cambiar(elegido, 0.85f); break;</span>
+        }
+<span class="nc" id="L732">    }</span>
+
+    private void aterrizar(Combate c) {
+<span class="nc" id="L735">        Color color = paleta.magia;</span>
+<span class="nc bnc" id="L736" title="All 2 branches missed.">        float vel = fase == 1 ? 430f : 520f;</span>
+<span class="nc" id="L737">        c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.ONDA,</span>
+<span class="nc" id="L738">            centroX() - 30f, suelo, -vel, 0f, 26f, color, suelo));</span>
+<span class="nc" id="L739">        c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.ONDA,</span>
+<span class="nc" id="L740">            centroX() + 30f, suelo, vel, 0f, 26f, color, suelo));</span>
+<span class="nc" id="L741">        c.efectos.temblar(12f, 0.35f);</span>
+<span class="nc" id="L742">        c.efectos.polvo(centroX(), suelo, 26, Color.valueOf(&quot;6a5a7a&quot;));</span>
+<span class="nc" id="L743">        c.efectos.estallido(centroX(), suelo + 8f, 20, color, 300f, 6f);</span>
+<span class="nc" id="L744">        Sonido.reproducir(&quot;impacto&quot;, 1f, false);</span>
+<span class="nc" id="L745">    }</span>
+
+    private void abanico(Personaje p, Combate c, int cantidad) {
+<span class="nc" id="L748">        float ox = puntaX();</span>
+<span class="nc" id="L749">        float oy = puntaY();</span>
+<span class="nc" id="L750">        float tx = p.getX() + p.getAncho() / 2f;</span>
+<span class="nc" id="L751">        float ty = p.getY() + p.getAlto() / 2f;</span>
+<span class="nc" id="L752">        float base = MathUtils.atan2(ty - oy, tx - ox);</span>
+<span class="nc" id="L753">        float apertura = 60f * MathUtils.degreesToRadians;</span>
+<span class="nc bnc" id="L754" title="All 2 branches missed.">        float vel = fase == 1 ? 290f : 340f;</span>
+<span class="nc bnc" id="L755" title="All 2 branches missed.">        for (int i = 0; i &lt; cantidad; i++) {</span>
+<span class="nc" id="L756">            float ang = base - apertura / 2f + apertura * i / (cantidad - 1);</span>
+<span class="nc" id="L757">            c.proyectiles.add(new ProyectilEnemigo(ProyectilEnemigo.Tipo.ORBE, ox, oy,</span>
+<span class="nc" id="L758">                MathUtils.cos(ang) * vel, MathUtils.sin(ang) * vel, 11f, paleta.magia, 0f));</span>
+        }
+<span class="nc" id="L760">        c.efectos.chispas(ox, oy, 18, paleta.magia, 300f);</span>
+<span class="nc" id="L761">        Sonido.reproducir(&quot;enemigo_disparo&quot;, 1f, true);</span>
+<span class="nc" id="L762">        c.efectos.temblar(3f, 0.1f);</span>
+<span class="nc" id="L763">    }</span>
+
+    /** Con 2 siervos se usan los círculos de los extremos; con 3, los tres primeros; con 4, todos. */
+    private boolean circuloActivo(int i) {
+<span class="nc bnc" id="L767" title="All 2 branches missed.">        if (siervosPorInvocar == 2) {</span>
+<span class="nc bnc" id="L768" title="All 4 branches missed.">            return i == 0 || i == 3;</span>
+        }
+<span class="nc bnc" id="L770" title="All 2 branches missed.">        return i &lt; siervosPorInvocar;</span>
+    }
+
+    private void cambiar(Estado e, float duracion) {
+<span class="nc" id="L774">        estado = e;</span>
+<span class="nc" id="L775">        tiempoEstado = 0f;</span>
+<span class="nc" id="L776">        duracionEstado = duracion;</span>
+<span class="nc" id="L777">    }</span>
+
+    // ------------------------------------------------------------------
+    // Daño y derrota
+    // ------------------------------------------------------------------
+    @Override
+    public boolean puedeSerGolpeado() {
+<span class="nc bnc" id="L784" title="All 14 branches missed.">        return super.puedeSerGolpeado() &amp;&amp; estado != Estado.ENTRADA &amp;&amp; estado != Estado.RUGIDO</span>
+            &amp;&amp; estado != Estado.OCULTO &amp;&amp; estado != Estado.CAMBIO_FASE &amp;&amp; estado != Estado.RELLENAR
+            &amp;&amp; visibilidad &gt; 0.4f;
+    }
+
+    @Override
+    protected float resistenciaEmpuje() {
+<span class="nc" id="L791">        return 0.08f;</span>
+    }
+
+    @Override
+    protected void alRecibirGolpe() {
+        // El jefe no se aturde con golpes normales
+        // Los cambios de fase se manejan en evitarDerrota()
+<span class="nc" id="L798">    }</span>
+
+    @Override
+    protected void alMorir(Efectos ef) {
+<span class="nc" id="L802">        decir(&quot;IMPOSIBLE... LAS SOMBRAS... VOLVERÁN...&quot;, 3f);</span>
+<span class="nc" id="L803">        visibilidad = 1f;</span>
+<span class="nc" id="L804">        ef.temblar(10f, 1.0f);</span>
+<span class="nc" id="L805">        ef.destellar(Color.WHITE, 0.6f);</span>
+<span class="nc" id="L806">        y = suelo;</span>
+<span class="nc" id="L807">    }</span>
+
+    /** Al vaciar la barra de las fases 1 y 2 no muere: pasa a la siguiente fase. */
+    @Override
+    protected boolean evitarDerrota(Efectos ef) {
+<span class="nc bnc" id="L812" title="All 2 branches missed.">        if (fase &gt;= 3) {</span>
+<span class="nc" id="L813">            return false;</span>
+        }
+<span class="nc" id="L815">        fase++;</span>
+<span class="nc" id="L816">        dialogoPendiente = fase;</span>
+<span class="nc" id="L817">        ataquesEnFase = 0;</span>
+<span class="nc" id="L818">        visibilidad = 1f;</span>
+<span class="nc" id="L819">        y = suelo;</span>
+<span class="nc" id="L820">        tiempoFrase = 0f;</span>
+<span class="nc" id="L821">        cambiar(Estado.CAMBIO_FASE, 99f);</span>
+<span class="nc" id="L822">        ef.temblar(12f, 0.6f);</span>
+<span class="nc" id="L823">        ef.destellar(Color.WHITE, 0.6f);</span>
+<span class="nc" id="L824">        ef.estallido(centroX(), y + alto / 2f, 50, paleta.magia, 420f, 8f);</span>
+<span class="nc" id="L825">        Sonido.reproducir(&quot;impacto&quot;, 1f, false);</span>
+<span class="nc" id="L826">        Sonido.reproducir(&quot;explosion&quot;, 0.8f, false);</span>
+<span class="nc" id="L827">        return true;</span>
+    }
+
+    /** El jefe usa la barra grande de la interfaz, no la pequeña. */
+    @Override
+    protected void dibujarBarraVida(ShapeRenderer sr) {
+<span class="nc" id="L833">    }</span>
+
+    @Override
+    protected float duracionMuerte() {
+<span class="nc" id="L837">        return 2.6f;</span>
+    }
+
+    @Override
+    protected void actualizarMuerte(float delta, float t, Combate c) {
+<span class="nc" id="L842">        tiempoFrase = Math.max(0f, tiempoFrase - delta);</span>
+        // Los siervos se desvanecen con su amo
+<span class="nc bnc" id="L844" title="All 2 branches missed.">        for (Enemigo s : siervos) {</span>
+<span class="nc bnc" id="L845" title="All 2 branches missed.">            if (s.puedeSerGolpeado()) {</span>
+<span class="nc" id="L846">                s.recibirGolpe(99, centroX(), -1, c.efectos);</span>
+            }
+<span class="nc" id="L848">        }</span>
+<span class="nc bnc" id="L849" title="All 4 branches missed.">        if (t - ultimaExplosion &gt; 0.12f &amp;&amp; t &lt; 2.2f) {</span>
+<span class="nc" id="L850">            ultimaExplosion = t;</span>
+<span class="nc" id="L851">            float ex = x + MathUtils.random(ancho);</span>
+<span class="nc" id="L852">            float ey = y + MathUtils.random(alto);</span>
+<span class="nc bnc" id="L853" title="All 2 branches missed.">            c.efectos.estallido(ex, ey, 14, MathUtils.randomBoolean() ? LAVA : paleta.magia, 300f, 7f);</span>
+<span class="nc" id="L854">            c.efectos.chispas(ex, ey, 6, Color.WHITE, 200f);</span>
+<span class="nc" id="L855">            c.efectos.temblar(6f, 0.12f);</span>
+<span class="nc" id="L856">            Sonido.reproducir(&quot;explosion&quot;, 0.6f, true);</span>
+        }
+<span class="nc bnc" id="L858" title="All 4 branches missed.">        if (t &gt;= 2.2f &amp;&amp; t - delta &lt; 2.2f) {</span>
+<span class="nc" id="L859">            c.efectos.estallido(centroX(), y + alto / 2f, 80, LAVA, 600f, 9f);</span>
+<span class="nc" id="L860">            c.efectos.estallido(centroX(), y + alto / 2f, 50, paleta.acento, 500f, 7f);</span>
+<span class="nc" id="L861">            c.efectos.destellar(Color.WHITE, 0.9f);</span>
+<span class="nc" id="L862">            c.efectos.temblar(16f, 0.6f);</span>
+<span class="nc" id="L863">            Sonido.reproducir(&quot;impacto&quot;, 1f, false);</span>
+        }
+<span class="nc" id="L865">    }</span>
+
+    // ------------------------------------------------------------------
+    // Dibujo pixel-art (26 x 35 &quot;pixeles&quot; de 4 px)
+    // ------------------------------------------------------------------
+    private float puntaX() {
+<span class="nc" id="L871">        float px = 20f * U;</span>
+<span class="nc" id="L872">        float py = 13f * U - agachar * 2f * U;</span>
+<span class="nc" id="L873">        float largo = 26f * U;</span>
+<span class="nc bnc" id="L874" title="All 2 branches missed.">        float dir = mirandoDerecha ? 1f : -1f;</span>
+<span class="nc" id="L875">        return mundoX(px) - dir * MathUtils.sinDeg(anguloEspada) * largo;</span>
+    }
+
+    private float puntaY() {
+<span class="nc" id="L879">        float py = 13f * U - agachar * 2f * U;</span>
+<span class="nc" id="L880">        return y + py + MathUtils.cosDeg(anguloEspada) * 26f * U;</span>
+    }
+
+    @Override
+    protected void dibujarCuerpo(ShapeRenderer sr, float a) {
+<span class="nc" id="L885">        float baja = agachar * 2f * U;</span>
+<span class="nc bnc" id="L886" title="All 4 branches missed.">        float respiro = (estado == Estado.CAMINAR || estado == Estado.RECUPERAR)</span>
+<span class="nc" id="L887">            ? MathUtils.sin(reloj * 3f) * 0.5f * U : 0f;</span>
+<span class="nc bnc" id="L888" title="All 2 branches missed.">        float paso = estado == Estado.CAMINAR ? MathUtils.sin(reloj * 8f) : 0f;</span>
+<span class="nc" id="L889">        float by = 9f * U - baja + respiro;   // base del torso</span>
+
+        // Efectos del mundo (no dependen de hacia dónde mira ni de la visibilidad)
+<span class="nc bnc" id="L892" title="All 2 branches missed.">        if (!modoContorno) {</span>
+<span class="nc" id="L893">            dibujarEfectosDeAtaque(sr);</span>
+        }
+<span class="nc" id="L895">        a *= visibilidad;</span>
+<span class="nc bnc" id="L896" title="All 2 branches missed.">        if (a &lt; 0.02f) {</span>
+<span class="nc" id="L897">            return;</span>
+        }
+
+        // Tentáculos de sombra a sus pies
+<span class="nc bnc" id="L901" title="All 2 branches missed.">        if (aterrizo) {</span>
+<span class="nc bnc" id="L902" title="All 2 branches missed.">            for (int i = 0; i &lt; 7; i++) {</span>
+<span class="nc" id="L903">                float tx = x + ancho * (0.05f + i * 0.15f);</span>
+<span class="nc" id="L904">                float alturaT = 18f + 14f * MathUtils.sin(reloj * 3f + i * 1.3f);</span>
+<span class="nc" id="L905">                float inclina = MathUtils.sin(reloj * 2f + i) * 10f;</span>
+<span class="nc" id="L906">                colorDirecto(sr, 0.12f, 0.04f, 0.18f, 0.75f * a);</span>
+<span class="nc" id="L907">                sr.triangle(tx - 7f, suelo, tx + 7f, suelo, tx + inclina, suelo + alturaT);</span>
+            }
+        }
+
+        // Aura de la fase 2
+<span class="nc bnc" id="L912" title="All 6 branches missed.">        if (fase &gt;= 2 || estado == Estado.RUGIDO || estado == Estado.RELLENAR) {</span>
+<span class="nc" id="L913">            float pul = 0.5f + 0.5f * MathUtils.sin(reloj * 6f);</span>
+<span class="nc" id="L914">            colorDirecto(sr, 1f, 0.15f, 0.2f, (0.10f + 0.10f * pul) * a);</span>
+<span class="nc" id="L915">            sr.ellipse(x - 20f, y - 10f, ancho + 40f, alto + 40f);</span>
+<span class="nc" id="L916">            colorDirecto(sr, 1f, 0.3f, 0.2f, 0.08f * a);</span>
+<span class="nc" id="L917">            sr.ellipse(x - 45f, y - 25f, ancho + 90f, alto + 70f);</span>
+        }
+
+        // Fase 3: alas de sombra que baten detrás
+<span class="nc bnc" id="L921" title="All 2 branches missed.">        if (fase == 3) {</span>
+<span class="nc" id="L922">            float batir = MathUtils.sin(reloj * 3f) * 1.5f * U;</span>
+<span class="nc bnc" id="L923" title="All 2 branches missed.">            for (int lado = 0; lado &lt; 2; lado++) {</span>
+<span class="nc bnc" id="L924" title="All 2 branches missed.">                float base = lado == 0 ? 6f * U : 20f * U;</span>
+<span class="nc bnc" id="L925" title="All 2 branches missed.">                float punta = lado == 0 ? -10f * U : 36f * U;</span>
+<span class="nc" id="L926">                colorDirecto(sr, 0.10f, 0.02f, 0.16f, 0.9f * a);</span>
+<span class="nc" id="L927">                trianguloLocal(sr, base, by + 9f * U, base, by + 4f * U, punta, by + 22f * U + batir);</span>
+<span class="nc" id="L928">                trianguloLocal(sr, base, by + 9f * U, punta, by + 22f * U + batir, punta * 0.7f + base * 0.3f, by + 2f * U);</span>
+<span class="nc" id="L929">                colorDirecto(sr, 0.69f, 0.3f, 1f, 0.7f * a);</span>
+<span class="nc" id="L930">                trianguloLocal(sr, base, by + 9f * U, base, by + 8f * U, punta, by + 22f * U + batir);</span>
+            }
+        }
+
+        // Capa ondeando (detrás)
+<span class="nc bnc" id="L935" title="All 2 branches missed.">        for (int i = 0; i &lt; 6; i++) {</span>
+<span class="nc" id="L936">            float onda = MathUtils.sin(reloj * 4f + i * 0.8f) * U * (0.6f + i * 0.15f);</span>
+<span class="nc bnc" id="L937" title="All 2 branches missed.">            if (estado == Estado.EMBESTIDA) {</span>
+<span class="nc" id="L938">                onda -= i * U * 0.9f;</span>
+            }
+<span class="nc" id="L940">            colorMezcla(sr, CAPA, CAPA_OSCURA, i / 6f, a);</span>
+<span class="nc" id="L941">            rectLocal(sr, 2.5f * U + onda, by + 12f * U - i * 3.2f * U, 12f * U, 3.4f * U);</span>
+        }
+
+        // Piernas
+<span class="nc" id="L945">        float alturaPierna = 9f * U - baja;</span>
+<span class="nc" id="L946">        colorOscuro(sr, paleta.ropaOscura, 1f, a);</span>
+<span class="nc" id="L947">        rectLocal(sr, 7f * U, Math.max(0f, paso) * U, 5f * U, alturaPierna);</span>
+<span class="nc" id="L948">        rectLocal(sr, 14f * U, Math.max(0f, -paso) * U, 5f * U, alturaPierna);</span>
+<span class="nc" id="L949">        color(sr, paleta.ropa, a);</span>
+<span class="nc" id="L950">        rectLocal(sr, 6.5f * U, Math.max(0f, paso) * U, 6f * U, 1.5f * U);</span>
+<span class="nc" id="L951">        rectLocal(sr, 13.5f * U, Math.max(0f, -paso) * U, 6.5f * U, 1.5f * U);</span>
+<span class="nc" id="L952">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L953">        rectLocal(sr, 7.5f * U, alturaPierna * 0.55f, 4f * U, 1.5f * U);</span>
+<span class="nc" id="L954">        rectLocal(sr, 14.5f * U, alturaPierna * 0.55f, 4f * U, 1.5f * U);</span>
+
+        // Brazo trasero
+<span class="nc" id="L957">        colorOscuro(sr, paleta.ropa, 0.7f, a);</span>
+<span class="nc" id="L958">        rectLocal(sr, 4.5f * U, by + 3f * U, 3.5f * U, 7f * U);</span>
+
+        // Torso
+<span class="nc" id="L961">        color(sr, paleta.ropa, a);</span>
+<span class="nc" id="L962">        rectLocal(sr, 6f * U, by, 14f * U, 12f * U);</span>
+<span class="nc" id="L963">        colorOscuro(sr, paleta.ropa, 0.7f, a);</span>
+<span class="nc" id="L964">        rectLocal(sr, 6f * U, by, 3f * U, 12f * U);</span>
+<span class="nc" id="L965">        colorOscuro(sr, paleta.ropa, 1.35f, a);</span>
+<span class="nc" id="L966">        rectLocal(sr, 16f * U, by + 2f * U, 3f * U, 9f * U);</span>
+<span class="nc" id="L967">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L968">        rectLocal(sr, 6f * U, by, 14f * U, 1.5f * U);</span>
+<span class="nc" id="L969">        rectLocal(sr, 12.2f * U, by - 0.5f * U, 2.5f * U, 2.5f * U);</span>
+<span class="nc" id="L970">        rectLocal(sr, 6f * U, by + 10.5f * U, 14f * U, 1f * U);</span>
+
+        // Runas que laten en el peto
+<span class="nc" id="L973">        float runa = 0.5f + 0.5f * MathUtils.sin(reloj * 3f);</span>
+<span class="nc" id="L974">        colorDirecto(sr, paleta.magia.r, paleta.magia.g, paleta.magia.b, (0.35f + 0.5f * runa) * a);</span>
+<span class="nc" id="L975">        rectLocal(sr, 7.5f * U, by + 3f * U, 2.5f * U, 0.5f * U);</span>
+<span class="nc" id="L976">        rectLocal(sr, 8.5f * U, by + 3f * U, 0.5f * U, 2.5f * U);</span>
+<span class="nc" id="L977">        rectLocal(sr, 17f * U, by + 6f * U, 2f * U, 0.5f * U);</span>
+<span class="nc" id="L978">        rectLocal(sr, 17.7f * U, by + 5f * U, 0.5f * U, 2.5f * U);</span>
+
+        // Fase 2: grietas de lava en la armadura
+<span class="nc bnc" id="L981" title="All 2 branches missed.">        if (fase &gt;= 2) {</span>
+<span class="nc" id="L982">            float lava = 0.6f + 0.4f * MathUtils.sin(reloj * 7f);</span>
+<span class="nc" id="L983">            colorDirecto(sr, 1f, 0.45f + 0.25f * lava, 0.1f, a);</span>
+<span class="nc" id="L984">            rectLocal(sr, 10f * U, by + 8f * U, 2f * U, 0.5f * U);</span>
+<span class="nc" id="L985">            rectLocal(sr, 11.5f * U, by + 7f * U, 0.5f * U, 1.5f * U);</span>
+<span class="nc" id="L986">            rectLocal(sr, 11.5f * U, by + 7f * U, 2.5f * U, 0.5f * U);</span>
+<span class="nc" id="L987">            rectLocal(sr, 15.5f * U, by + 2f * U, 0.5f * U, 3f * U);</span>
+<span class="nc" id="L988">            rectLocal(sr, 15.5f * U, by + 2f * U, 2f * U, 0.5f * U);</span>
+<span class="nc" id="L989">            rectLocal(sr, 8.5f * U, alturaPierna * 0.3f, 2f * U, 0.5f * U);</span>
+<span class="nc" id="L990">            rectLocal(sr, 15.5f * U, alturaPierna * 0.75f, 2f * U, 0.5f * U);</span>
+<span class="nc" id="L991">            colorDirecto(sr, 1f, 0.5f, 0.1f, 0.25f * lava * a);</span>
+<span class="nc" id="L992">            rectLocal(sr, 9f * U, by + 6.5f * U, 6f * U, 3f * U);</span>
+        }
+
+        // Núcleo de energía en el pecho
+<span class="nc bnc" id="L996" title="All 2 branches missed.">        float latido = 0.6f + 0.4f * MathUtils.sin(reloj * (fase == 1 ? 4f : 9f));</span>
+<span class="nc" id="L997">        float nx = mundoX(13.5f * U);</span>
+<span class="nc" id="L998">        float ny = y + by + 6.5f * U;</span>
+<span class="nc" id="L999">        colorDirecto(sr, paleta.ojos.r, paleta.ojos.g, paleta.ojos.b, 0.3f * latido * a);</span>
+<span class="nc" id="L1000">        sr.circle(nx, ny, 4.5f * U, 20);</span>
+<span class="nc" id="L1001">        color(sr, paleta.ojos, a);</span>
+<span class="nc" id="L1002">        sr.circle(nx, ny, 2f * U * (0.8f + 0.2f * latido), 14);</span>
+<span class="nc" id="L1003">        colorDirecto(sr, 1f, 0.9f, 0.9f, a);</span>
+<span class="nc" id="L1004">        sr.circle(nx - U * 0.5f, ny + U * 0.5f, 0.7f * U, 8);</span>
+
+        // Hombreras con pinchos
+<span class="nc" id="L1007">        dibujarHombrera(sr, 3.5f * U, by + 9f * U, a, 0.75f);</span>
+<span class="nc" id="L1008">        dibujarHombrera(sr, 16.5f * U, by + 9f * U, a, 1f);</span>
+
+        // Cabeza / yelmo
+<span class="nc" id="L1011">        float hy = by + 12f * U;</span>
+<span class="nc" id="L1012">        color(sr, paleta.piel, a);</span>
+<span class="nc" id="L1013">        rectLocal(sr, 9f * U, hy, 8f * U, 8f * U);</span>
+<span class="nc" id="L1014">        colorOscuro(sr, paleta.piel, 0.6f, a);</span>
+<span class="nc" id="L1015">        rectLocal(sr, 9f * U, hy, 2f * U, 8f * U);</span>
+<span class="nc" id="L1016">        colorOscuro(sr, paleta.piel, 1.6f, a);</span>
+<span class="nc" id="L1017">        rectLocal(sr, 15f * U, hy + 1f * U, 1.2f * U, 6f * U);</span>
+        // Visera con ojos
+<span class="nc" id="L1019">        colorDirecto(sr, 0.02f, 0.0f, 0.03f, a);</span>
+<span class="nc" id="L1020">        rectLocal(sr, 11.5f * U, hy + 3.5f * U, 5.5f * U, 1.6f * U);</span>
+<span class="nc bnc" id="L1021" title="All 4 branches missed.">        float ojosBrillo = (estado == Estado.PREP_EMBESTIDA || estado == Estado.RUGIDO) ? 1.6f : 1f;</span>
+<span class="nc" id="L1022">        colorDirecto(sr, paleta.ojos.r, paleta.ojos.g, paleta.ojos.b, 0.35f * a * ojosBrillo);</span>
+<span class="nc" id="L1023">        rectLocal(sr, 11.5f * U, hy + 2.8f * U, 6f * U, 3f * U);</span>
+<span class="nc" id="L1024">        color(sr, paleta.ojos, a);</span>
+<span class="nc" id="L1025">        rectLocal(sr, 12.5f * U, hy + 3.8f * U, 1.2f * U, 1f * U);</span>
+<span class="nc" id="L1026">        rectLocal(sr, 15f * U, hy + 3.8f * U, 1.2f * U, 1f * U);</span>
+        // Cuernos
+<span class="nc" id="L1028">        colorOscuro(sr, Color.valueOf(&quot;e8dcc0&quot;), 0.9f, a);</span>
+<span class="nc" id="L1029">        trianguloLocal(sr, 9f * U, hy + 6f * U, 10f * U, hy + 7.5f * U, 5f * U, hy + 11f * U);</span>
+<span class="nc" id="L1030">        trianguloLocal(sr, 17f * U, hy + 6f * U, 16f * U, hy + 7.5f * U, 20.5f * U, hy + 11.5f * U);</span>
+        // Corona
+<span class="nc" id="L1032">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L1033">        rectLocal(sr, 9f * U, hy + 7.5f * U, 8f * U, 1.2f * U);</span>
+<span class="nc" id="L1034">        trianguloLocal(sr, 9.5f * U, hy + 8.7f * U, 11.5f * U, hy + 8.7f * U, 10.5f * U, hy + 11f * U);</span>
+<span class="nc" id="L1035">        trianguloLocal(sr, 12f * U, hy + 8.7f * U, 14f * U, hy + 8.7f * U, 13f * U, hy + 11.8f * U);</span>
+<span class="nc" id="L1036">        trianguloLocal(sr, 14.5f * U, hy + 8.7f * U, 16.5f * U, hy + 8.7f * U, 15.5f * U, hy + 11f * U);</span>
+<span class="nc" id="L1037">        color(sr, paleta.ojos, a);</span>
+<span class="nc" id="L1038">        rectLocal(sr, 12.6f * U, hy + 7.7f * U, 0.8f * U, 0.8f * U);</span>
+
+        // Fase 2: la corona arde
+<span class="nc bnc" id="L1041" title="All 2 branches missed.">        if (fase &gt;= 2) {</span>
+<span class="nc bnc" id="L1042" title="All 2 branches missed.">            for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L1043">                float lx = 9.6f * U + i * 2f * U;</span>
+<span class="nc" id="L1044">                float llama = (2.5f + 1.5f * MathUtils.sin(reloj * 14f + i * 2f)) * U;</span>
+<span class="nc" id="L1045">                colorDirecto(sr, 1f, 0.4f, 0.1f, 0.9f * a);</span>
+<span class="nc" id="L1046">                trianguloLocal(sr, lx, hy + 9f * U, lx + 1.6f * U, hy + 9f * U, lx + 0.8f * U, hy + 9f * U + llama);</span>
+<span class="nc" id="L1047">                colorDirecto(sr, 1f, 0.9f, 0.4f, a);</span>
+<span class="nc" id="L1048">                trianguloLocal(sr, lx + 0.4f * U, hy + 9f * U, lx + 1.2f * U, hy + 9f * U, lx + 0.8f * U, hy + 9f * U + llama * 0.55f);</span>
+            }
+        }
+
+        // Espada (detrás del brazo delantero)
+<span class="nc" id="L1053">        dibujarEspada(sr, 20f * U, 13f * U - baja, a);</span>
+
+        // Brazo delantero
+<span class="nc" id="L1056">        color(sr, paleta.ropa, a);</span>
+<span class="nc" id="L1057">        rectLocal(sr, 17.5f * U, by + 3.5f * U, 4f * U, 6.5f * U);</span>
+<span class="nc" id="L1058">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L1059">        rectLocal(sr, 17.5f * U, by + 3.5f * U, 4f * U, 1.2f * U);</span>
+
+        // Estrellas de aturdimiento
+<span class="nc bnc" id="L1062" title="All 2 branches missed.">        if (estado == Estado.ATURDIDO) {</span>
+<span class="nc bnc" id="L1063" title="All 2 branches missed.">            for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L1064">                float ang = reloj * 5f + i * MathUtils.PI / 2f;</span>
+<span class="nc" id="L1065">                float sx = centroX() + MathUtils.cos(ang) * 34f;</span>
+<span class="nc" id="L1066">                float sy = y + hy + 13f * U + MathUtils.sin(ang) * 8f;</span>
+<span class="nc" id="L1067">                colorDirecto(sr, 1f, 0.9f, 0.2f, a);</span>
+<span class="nc" id="L1068">                sr.rect(sx - 4f, sy - 1.5f, 8f, 3f);</span>
+<span class="nc" id="L1069">                sr.rect(sx - 1.5f, sy - 4f, 3f, 8f);</span>
+            }
+        }
+<span class="nc" id="L1072">    }</span>
+
+    /** Rayo, marcas de reaparición y círculos de invocación (coordenadas del mundo). */
+    private void dibujarEfectosDeAtaque(ShapeRenderer sr) {
+        // Rayo: aviso parpadeante y luego el haz
+<span class="nc bnc" id="L1077" title="All 2 branches missed.">        if (estado == Estado.PREP_RAYO) {</span>
+<span class="nc" id="L1078">            float k = tiempoEstado / Math.max(0.01f, duracionEstado);</span>
+<span class="nc bnc" id="L1079" title="All 2 branches missed.">            float parp = (int) (tiempoEstado * (6f + 14f * k)) % 2 == 0 ? 1f : 0.4f;</span>
+<span class="nc" id="L1080">            float medio = (rayoY0 + rayoY1) / 2f;</span>
+<span class="nc" id="L1081">            sr.setColor(1f, 0.2f, 0.25f, (0.15f + 0.35f * k) * parp);</span>
+<span class="nc" id="L1082">            sr.rect(0, rayoY0, anchoArena, rayoY1 - rayoY0);</span>
+<span class="nc" id="L1083">            sr.setColor(1f, 0.4f, 0.4f, 0.9f * parp);</span>
+<span class="nc" id="L1084">            sr.rect(0, medio - 1.5f, anchoArena, 3f);</span>
+<span class="nc bnc" id="L1085" title="All 2 branches missed.">        } else if (estado == Estado.RAYO) {</span>
+<span class="nc" id="L1086">            float k = tiempoEstado / Math.max(0.01f, duracionEstado);</span>
+<span class="nc bnc" id="L1087" title="All 4 branches missed.">            float grosor = (rayoY1 - rayoY0) * (k &lt; 0.15f ? k / 0.15f : k &gt; 0.8f ? (1f - k) / 0.2f : 1f);</span>
+<span class="nc" id="L1088">            float medio = (rayoY0 + rayoY1) / 2f;</span>
+<span class="nc" id="L1089">            float vib = MathUtils.sin(reloj * 60f) * 3f;</span>
+<span class="nc" id="L1090">            sr.setColor(paleta.ojos.r, paleta.ojos.g, paleta.ojos.b, 0.35f);</span>
+<span class="nc" id="L1091">            sr.rect(0, medio - grosor * 0.9f - vib, anchoArena, grosor * 1.8f + vib * 2f);</span>
+<span class="nc" id="L1092">            sr.setColor(paleta.magia);</span>
+<span class="nc" id="L1093">            sr.rect(0, medio - grosor / 2f, anchoArena, grosor);</span>
+<span class="nc" id="L1094">            sr.setColor(1f, 0.92f, 0.95f, 1f);</span>
+<span class="nc" id="L1095">            sr.rect(0, medio - grosor * 0.18f, anchoArena, grosor * 0.36f);</span>
+        }
+
+        // Marca donde reaparecerá (sombra en el suelo)
+<span class="nc bnc" id="L1099" title="All 2 branches missed.">        if (estado == Estado.OCULTO) {</span>
+<span class="nc" id="L1100">            float k = tiempoEstado / Math.max(0.01f, duracionEstado);</span>
+<span class="nc" id="L1101">            float cx = destinoSombra + ancho / 2f;</span>
+<span class="nc" id="L1102">            sr.setColor(0.25f, 0.05f, 0.35f, 0.4f + 0.4f * k);</span>
+<span class="nc" id="L1103">            sr.ellipse(cx - 70f * k - 10f, suelo - 8f, (70f * k + 10f) * 2f, 16f);</span>
+<span class="nc" id="L1104">            sr.setColor(1f, 0.2f, 0.3f, 0.8f * k);</span>
+<span class="nc" id="L1105">            sr.rect(cx - 2f, suelo, 4f, 40f * k);</span>
+        }
+
+        // Círculos de invocación
+<span class="nc bnc" id="L1109" title="All 2 branches missed.">        if (estado == Estado.PREP_INVOCAR) {</span>
+<span class="nc" id="L1110">            float k = Math.min(1f, tiempoEstado / Math.max(0.01f, duracionEstado));</span>
+<span class="nc bnc" id="L1111" title="All 2 branches missed.">            for (int i = 0; i &lt; circulosInvocacion.length; i++) {</span>
+<span class="nc bnc" id="L1112" title="All 2 branches missed.">                if (!circuloActivo(i)) {</span>
+<span class="nc" id="L1113">                    continue;</span>
+                }
+<span class="nc" id="L1115">                float cx = circulosInvocacion[i];</span>
+<span class="nc" id="L1116">                sr.setColor(paleta.magia.r, paleta.magia.g, paleta.magia.b, 0.25f + 0.3f * k);</span>
+<span class="nc" id="L1117">                sr.ellipse(cx - 60f * k - 10f, suelo - 10f, (60f * k + 10f) * 2f, 20f);</span>
+<span class="nc" id="L1118">                sr.setColor(paleta.magia.r, paleta.magia.g, paleta.magia.b, 0.15f * k);</span>
+<span class="nc" id="L1119">                sr.rect(cx - 30f, suelo, 60f, 160f * k);</span>
+            }
+        }
+<span class="nc" id="L1122">    }</span>
+
+    private void dibujarHombrera(ShapeRenderer sr, float lx, float ly, float a, float luz) {
+<span class="nc" id="L1125">        colorOscuro(sr, paleta.ropa, luz * 1.1f, a);</span>
+<span class="nc" id="L1126">        rectLocal(sr, lx, ly, 6f * U, 4.5f * U);</span>
+<span class="nc" id="L1127">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L1128">        rectLocal(sr, lx, ly, 6f * U, 1f * U);</span>
+        // Gema que brilla
+<span class="nc" id="L1130">        float brilloGema = 0.6f + 0.4f * MathUtils.sin(reloj * 4f + lx);</span>
+<span class="nc" id="L1131">        colorDirecto(sr, paleta.ojos.r, paleta.ojos.g, paleta.ojos.b, 0.35f * brilloGema * a);</span>
+<span class="nc" id="L1132">        rectLocal(sr, lx + 1.6f * U, ly + 1.2f * U, 2.8f * U, 2.6f * U);</span>
+<span class="nc" id="L1133">        color(sr, paleta.ojos, a);</span>
+<span class="nc" id="L1134">        rectLocal(sr, lx + 2.4f * U, ly + 1.9f * U, 1.2f * U, 1.2f * U);</span>
+<span class="nc" id="L1135">        colorOscuro(sr, Color.valueOf(&quot;c7ccd9&quot;), luz, a);</span>
+<span class="nc" id="L1136">        trianguloLocal(sr, lx + 0.5f * U, ly + 4.5f * U, lx + 2.5f * U, ly + 4.5f * U, lx + 1.5f * U, ly + 7.5f * U);</span>
+<span class="nc" id="L1137">        trianguloLocal(sr, lx + 3.5f * U, ly + 4.5f * U, lx + 5.5f * U, ly + 4.5f * U, lx + 4.5f * U, ly + 7f * U);</span>
+<span class="nc" id="L1138">    }</span>
+
+    private void dibujarEspada(ShapeRenderer sr, float pivX, float pivY, float a) {
+<span class="nc" id="L1141">        float ang = anguloEspada;</span>
+        // Brillo de las runas cuando carga magia
+<span class="nc bnc" id="L1143" title="All 6 branches missed.">        boolean cargando = estado == Estado.PREP_ORBES || estado == Estado.PREP_LLUVIA || estado == Estado.LLUVIA;</span>
+<span class="nc bnc" id="L1144" title="All 4 branches missed.">        if (cargando || fase &gt;= 2) {</span>
+<span class="nc" id="L1145">            colorDirecto(sr, paleta.magia.r, paleta.magia.g, paleta.magia.b, 0.25f * a);</span>
+<span class="nc" id="L1146">            rectGiradoLocal(sr, pivX, pivY, 6f * U, 2f * U, 25f * U, ang);</span>
+        }
+        // Empuñadura y guarda
+<span class="nc" id="L1149">        colorOscuro(sr, paleta.ropaOscura, 1.2f, a);</span>
+<span class="nc" id="L1150">        rectGiradoLocal(sr, pivX, pivY, 1.4f * U, -2.5f * U, 4.5f * U, ang);</span>
+<span class="nc" id="L1151">        color(sr, paleta.acento, a);</span>
+<span class="nc" id="L1152">        rectGiradoLocal(sr, pivX, pivY, 1.8f * U, -3.2f * U, 1.2f * U, ang);</span>
+<span class="nc" id="L1153">        rectGiradoLocal(sr, pivX, pivY, 8f * U, 1.6f * U, 1.4f * U, ang);</span>
+        // Hoja
+<span class="nc" id="L1155">        color(sr, paleta.arma, a);</span>
+<span class="nc" id="L1156">        rectGiradoLocal(sr, pivX, pivY, 3f * U, 3f * U, 21f * U, ang);</span>
+<span class="nc" id="L1157">        rectGiradoLocal(sr, pivX, pivY, 1.6f * U, 24f * U, 1.8f * U, ang);</span>
+<span class="nc" id="L1158">        rectGiradoLocal(sr, pivX, pivY, 0.6f * U, 25.5f * U, 0.8f * U, ang);</span>
+<span class="nc" id="L1159">        colorOscuro(sr, paleta.arma, 0.65f, a);</span>
+<span class="nc" id="L1160">        rectGiradoLocal(sr, pivX, pivY, 1f * U, 3f * U, 21f * U, ang);</span>
+        // Runas
+<span class="nc bnc" id="L1162" title="All 2 branches missed.">        colorDirecto(sr, paleta.magia.r, paleta.magia.g, paleta.magia.b, (cargando ? 1f : 0.7f) * a);</span>
+<span class="nc bnc" id="L1163" title="All 2 branches missed.">        for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L1164">            rectGiradoLocal(sr, pivX, pivY, 0.8f * U, (6f + i * 4.5f) * U, 1.5f * U, ang);</span>
+        }
+        // Destello en la punta mientras carga
+<span class="nc bnc" id="L1167" title="All 2 branches missed.">        if (cargando) {</span>
+<span class="nc" id="L1168">            float r = 10f + 6f * MathUtils.sin(reloj * 20f);</span>
+<span class="nc" id="L1169">            colorDirecto(sr, paleta.magia.r, paleta.magia.g, paleta.magia.b, 0.4f * a);</span>
+<span class="nc" id="L1170">            sr.circle(puntaX(), puntaY(), r * 2f, 16);</span>
+<span class="nc" id="L1171">            colorDirecto(sr, 1f, 0.9f, 0.9f, 0.9f * a);</span>
+<span class="nc" id="L1172">            sr.circle(puntaX(), puntaY(), r * 0.6f, 12);</span>
+        }
+<span class="nc" id="L1174">    }</span>
+
+<span class="nc" id="L1176">    private final Color mezcla = new Color();</span>
+
+    private void colorMezcla(ShapeRenderer sr, Color a1, Color a2, float t, float alpha) {
+<span class="nc" id="L1179">        mezcla.set(a1).lerp(a2, t);</span>
+<span class="nc" id="L1180">        color(sr, mezcla, alpha);</span>
+<span class="nc" id="L1181">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

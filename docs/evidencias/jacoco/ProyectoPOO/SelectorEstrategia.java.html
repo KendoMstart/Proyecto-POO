@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SelectorEstrategia.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">SelectorEstrategia.java</span></div><h1>SelectorEstrategia.java</h1><pre class="source lang-java linenums">
+package ProyectoPOO;
+
+<span class="nc" id="L4">public class SelectorEstrategia {</span>
+
+    public EstrategiaAdaptativa seleccionar(String rendimiento) {
+
+        String nombreClase;
+
+<span class="nc bnc" id="L10" title="All 3 branches missed.">        switch (rendimiento) {</span>
+            case &quot;NECESITA_AYUDA&quot;:
+<span class="nc" id="L12">                nombreClase = &quot;ProyectoPOO.EstrategiaAyuda&quot;;</span>
+<span class="nc" id="L13">                break;</span>
+
+            case &quot;EXPERTO&quot;:
+<span class="nc" id="L16">                nombreClase = &quot;ProyectoPOO.EstrategiaScala&quot;;</span>
+<span class="nc" id="L17">                break;</span>
+
+            default:
+<span class="nc" id="L20">                nombreClase = &quot;ProyectoPOO.EstrategiaNormal&quot;;</span>
+                break;
+        }
+
+        try {
+            // Buscar la clase por su nombre
+<span class="nc" id="L26">            Class&lt;?&gt; clase = Class.forName(nombreClase);</span>
+
+            // Crear un objeto usando Java Reflection
+<span class="nc" id="L29">            Object objeto = clase.getDeclaredConstructor().newInstance();</span>
+
+            // Comprobar que implementa nuestra interfaz
+<span class="nc" id="L32">            return (EstrategiaAdaptativa) objeto;</span>
+
+<span class="nc" id="L34">        } catch (ReflectiveOperationException e) {</span>
+<span class="nc" id="L35">            System.out.println(&quot;Error al cargar estrategia: &quot; + e.getMessage());</span>
+
+<span class="nc" id="L37">            return new EstrategiaNormal();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

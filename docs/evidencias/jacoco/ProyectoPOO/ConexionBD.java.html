@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ConexionBD.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">ConexionBD.java</span></div><h1>ConexionBD.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.LocalDateTime;
+
+<span class="nc" id="L11">public class ConexionBD {</span>
+
+    private static final String URL = &quot;jdbc:sqlite:registro_adaptativo.db&quot;;
+
+    // Obtener una conexión con la base de datos SQLite
+    public static Connection conectar() throws SQLException {
+<span class="nc" id="L17">        return DriverManager.getConnection(URL);</span>
+    }
+
+    // Crear la tabla donde se guardarán las decisiones adaptativas
+    public static void crearTabla() {
+
+<span class="nc" id="L23">        String sql = &quot;&quot;&quot;</span>
+            CREATE TABLE IF NOT EXISTS decisiones_adaptativas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                fecha TEXT NOT NULL,
+                rendimiento TEXT NOT NULL,
+                estrategia TEXT NOT NULL,
+                motivo TEXT NOT NULL
+            )
+            &quot;&quot;&quot;;
+
+<span class="nc" id="L33">        try (Connection conexion = conectar();</span>
+<span class="nc" id="L34">            Statement statement = conexion.createStatement()) {</span>
+
+<span class="nc" id="L36">            statement.executeUpdate(sql);</span>
+
+<span class="nc" id="L38">            System.out.println(&quot;Tabla de decisiones adaptativas preparada&quot;);</span>
+
+<span class="nc" id="L40">        } catch (SQLException e) {</span>
+<span class="nc" id="L41">            System.err.println(&quot;Error al crear la tabla: &quot; + e.getMessage());</span>
+<span class="nc" id="L42">        }</span>
+<span class="nc" id="L43">    }</span>
+
+    // Guardar una decisión adaptativa en SQLite mediante JDBC
+    public static void guardarDecision(
+            String rendimiento,
+            String estrategia,
+            String motivo) {
+
+<span class="nc" id="L51">        String sql = &quot;&quot;&quot;</span>
+            INSERT INTO decisiones_adaptativas
+            (fecha, rendimiento, estrategia, motivo)
+            VALUES (?, ?, ?, ?)
+            &quot;&quot;&quot;;
+
+<span class="nc" id="L57">        try (Connection conexion = conectar();</span>
+<span class="nc" id="L58">            PreparedStatement sentencia = conexion.prepareStatement(sql)) {</span>
+
+<span class="nc" id="L60">            sentencia.setString(1, LocalDateTime.now().toString());</span>
+<span class="nc" id="L61">            sentencia.setString(2, rendimiento);</span>
+<span class="nc" id="L62">            sentencia.setString(3, estrategia);</span>
+<span class="nc" id="L63">            sentencia.setString(4, motivo);</span>
+
+<span class="nc" id="L65">            sentencia.executeUpdate();</span>
+
+<span class="nc" id="L67">            System.out.println(&quot;Decisión adaptativa guardada en SQLite&quot;);</span>
+
+<span class="nc" id="L69">        } catch (SQLException e) {</span>
+<span class="nc" id="L70">            System.err.println(&quot;Error al guardar decisión: &quot; + e.getMessage());</span>
+<span class="nc" id="L71">        }</span>
+<span class="nc" id="L72">    }</span>
+
+   // Consultar las decisiones guardadas en SQLite
+    public static void main(String[] args) {
+
+<span class="nc" id="L77">        crearTabla();</span>
+
+<span class="nc" id="L79">        String sql = &quot;SELECT * FROM decisiones_adaptativas ORDER BY id&quot;;</span>
+
+<span class="nc" id="L81">        try (Connection conexion = conectar();</span>
+<span class="nc" id="L82">            Statement sentencia = conexion.createStatement();</span>
+<span class="nc" id="L83">            ResultSet resultados = sentencia.executeQuery(sql)) {</span>
+
+<span class="nc bnc" id="L85" title="All 2 branches missed.">            while (resultados.next()) {</span>
+
+<span class="nc" id="L87">                System.out.println(</span>
+<span class="nc" id="L88">                    &quot;ID: &quot; + resultados.getInt(&quot;id&quot;)</span>
+<span class="nc" id="L89">                    + &quot; | Fecha: &quot; + resultados.getString(&quot;fecha&quot;)</span>
+<span class="nc" id="L90">                    + &quot; | Rendimiento: &quot; + resultados.getString(&quot;rendimiento&quot;)</span>
+<span class="nc" id="L91">                    + &quot; | Estrategia: &quot; + resultados.getString(&quot;estrategia&quot;)</span>
+<span class="nc" id="L92">                    + &quot; | Motivo: &quot; + resultados.getString(&quot;motivo&quot;)</span>
+                );
+            }
+
+<span class="nc" id="L96">        } catch (SQLException e) {</span>
+<span class="nc" id="L97">            System.err.println(&quot;Error al consultar decisiones: &quot; + e.getMessage());</span>
+<span class="nc" id="L98">        }</span>
+<span class="nc" id="L99">    }</span>
+
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

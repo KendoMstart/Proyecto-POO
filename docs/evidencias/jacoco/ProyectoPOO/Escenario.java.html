@@ -1,0 +1,446 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Escenario.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Escenario.java</span></div><h1>Escenario.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * Clase base de todos los escenarios (herencia + polimorfismo).
+ * Cada escenario define su cielo, su piso, su decoración, su lista
+ * de plataformas y obstáculos (colección de ElementoMapa), las zonas
+ * donde aparecen sus enemigos y los ítems que se pueden recoger.
+ */
+public abstract class Escenario {
+    protected final String nombre;
+    protected final Color colorCielo;       // parte alta del cielo
+    protected final Color colorHorizonte;   // parte baja del cielo
+    protected final Color colorPiso;
+    protected final Color colorPisoOscuro;
+    protected final float alturaPiso;
+
+    /**
+     * Cuántas pantallas de ancho mide el mapa. La cámara sigue al jugador
+     * y solo se ve una pantalla a la vez.
+     */
+    protected final int tramos;
+
+    /** Cuánto se mueve el fondo lejano respecto a la cámara (efecto parallax). */
+    private static final float PARALLAX = 0.3f;
+
+    /** Reloj para animar nubes, estrellas, partículas del ambiente... */
+<span class="nc" id="L35">    protected float tiempo = 0f;</span>
+
+<span class="nc" id="L37">    private final List&lt;ElementoMapa&gt; elementos = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L38">    private final List&lt;ZonaEnemigo&gt; zonas = new ArrayList&lt;&gt;();</span>
+
+    /** Lugares donde PUEDE aparecer un ítem (se eligen al azar al entrar). */
+    private static class PuntoItem {
+        final float fraccion;
+        final ElementoMapa base;   // null = suelo
+<span class="nc" id="L44">        PuntoItem(float fraccion, ElementoMapa base) {</span>
+<span class="nc" id="L45">            this.fraccion = fraccion;</span>
+<span class="nc" id="L46">            this.base = base;</span>
+<span class="nc" id="L47">        }</span>
+    }
+<span class="nc" id="L49">    private final List&lt;PuntoItem&gt; puntosItem = new ArrayList&lt;&gt;();</span>
+
+    // Piedritas del suelo (posiciones fijas para que no &quot;bailen&quot;)
+    private final float[] piedraX;
+    private final float[] piedraY;
+    private final float[] piedraT;
+
+    protected Escenario(String nombre, String cielo, String piso, float alturaPiso) {
+<span class="nc" id="L57">        this(nombre, cielo, null, piso, alturaPiso, 1);</span>
+<span class="nc" id="L58">    }</span>
+
+    protected Escenario(String nombre, String cielo, String horizonte, String piso, float alturaPiso) {
+<span class="nc" id="L61">        this(nombre, cielo, horizonte, piso, alturaPiso, 1);</span>
+<span class="nc" id="L62">    }</span>
+
+<span class="nc" id="L64">    protected Escenario(String nombre, String cielo, String horizonte, String piso, float alturaPiso, int tramos) {</span>
+<span class="nc" id="L65">        this.nombre = nombre;</span>
+<span class="nc" id="L66">        this.tramos = Math.max(1, tramos);</span>
+<span class="nc" id="L67">        piedraX = new float[40 * this.tramos];</span>
+<span class="nc" id="L68">        piedraY = new float[piedraX.length];</span>
+<span class="nc" id="L69">        piedraT = new float[piedraX.length];</span>
+<span class="nc" id="L70">        this.colorCielo = Color.valueOf(cielo);</span>
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        this.colorHorizonte = horizonte != null</span>
+<span class="nc" id="L72">            ? Color.valueOf(horizonte)</span>
+<span class="nc" id="L73">            : new Color(colorCielo).lerp(Color.WHITE, 0.35f);</span>
+<span class="nc" id="L74">        this.colorPiso = Color.valueOf(piso);</span>
+<span class="nc" id="L75">        this.colorPisoOscuro = new Color(colorPiso).mul(0.55f, 0.55f, 0.55f, 1f);</span>
+<span class="nc" id="L76">        this.alturaPiso = alturaPiso;</span>
+
+<span class="nc" id="L78">        Random r = new Random(nombre.hashCode());</span>
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        for (int i = 0; i &lt; piedraX.length; i++) {</span>
+<span class="nc" id="L80">            piedraX[i] = r.nextFloat();</span>
+<span class="nc" id="L81">            piedraY[i] = 0.1f + r.nextFloat() * 0.65f;</span>
+<span class="nc" id="L82">            piedraT[i] = 4f + r.nextInt(3) * 2f;</span>
+        }
+<span class="nc" id="L84">    }</span>
+
+    /** Ancho total del mapa en píxeles. */
+    public float getAnchoMundo(float anchoPantalla) {
+<span class="nc" id="L88">        return anchoPantalla * tramos;</span>
+    }
+
+<span class="nc" id="L91">    public int getTramos() { return tramos; }</span>
+
+    /**
+     * Posición dentro del mapa: fracción f (0..1) del tramo indicado,
+     * convertida a fracción del mapa completo.
+     */
+    protected float t(int tramo, float f) {
+<span class="nc" id="L98">        return (tramo + f) / tramos;</span>
+    }
+
+<span class="nc" id="L101">    public String getNombre() { return nombre; }</span>
+<span class="nc" id="L102">    public Color getColorCielo() { return colorCielo; }</span>
+<span class="nc" id="L103">    public float getAlturaPiso() { return alturaPiso; }</span>
+
+    /** Texto corto que se muestra al entrar (por ejemplo &quot;NIVEL 1&quot;). */
+<span class="nc" id="L106">    public String getSubtitulo() { return &quot;&quot;; }</span>
+
+    /** El mapa del jefe no tiene salida por los bordes. */
+<span class="nc" id="L109">    public boolean esArenaJefe() { return false; }</span>
+
+    /** Colores de los enemigos de este mapa. */
+<span class="nc" id="L112">    public PaletaEnemigo getPaletaEnemigos() { return PaletaEnemigo.bosque(); }</span>
+
+    /** Plataformas y obstáculos del escenario (solo lectura). */
+    public List&lt;ElementoMapa&gt; getElementos() {
+<span class="nc" id="L116">        return Collections.unmodifiableList(elementos);</span>
+    }
+
+    /** Agrega una plataforma u obstáculo y lo apoya sobre el piso de este escenario. */
+    protected &lt;T extends ElementoMapa&gt; T agregar(T elemento) {
+<span class="nc" id="L121">        elemento.asignarPiso(alturaPiso);</span>
+<span class="nc" id="L122">        elementos.add(elemento);</span>
+<span class="nc" id="L123">        return elemento;</span>
+    }
+
+    /** Marca una zona del mapa donde aparecerá un enemigo. */
+    protected void agregarZona(ZonaEnemigo zona) {
+<span class="nc" id="L128">        zonas.add(zona);</span>
+<span class="nc" id="L129">    }</span>
+
+    /** Crea los enemigos de todas las zonas (se llama al entrar al mapa). */
+    public List&lt;Enemigo&gt; crearEnemigos(float anchoMundo) {
+<span class="nc" id="L133">        List&lt;Enemigo&gt; lista = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L134">        PaletaEnemigo paleta = getPaletaEnemigos();</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">        for (ZonaEnemigo z : zonas) {</span>
+<span class="nc" id="L136">            Enemigo e = z.crear(this, anchoMundo, alturaPiso, paleta);</span>
+<span class="nc bnc" id="L137" title="All 2 branches missed.">            if (e != null) {</span>
+<span class="nc" id="L138">                lista.add(e);</span>
+            }
+<span class="nc" id="L140">        }</span>
+<span class="nc" id="L141">        return lista;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Obstáculos del suelo (fosos, pinchos y muros)
+    // ------------------------------------------------------------------
+
+    /** ¿Hay un foso debajo de esta x del mapa? */
+    public boolean hayFoso(float xMundo, float anchoMundo) {
+<span class="nc bnc" id="L150" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc bnc" id="L151" title="All 4 branches missed.">            if (e instanceof Foso f &amp;&amp; f.contiene(xMundo, anchoMundo)) {</span>
+<span class="nc" id="L152">                return true;</span>
+            }
+<span class="nc" id="L154">        }</span>
+<span class="nc" id="L155">        return false;</span>
+    }
+
+    /** Distancia desde x hasta el foso más cercano (muy grande si no hay). */
+    public float distanciaAFoso(float xMundo, float anchoMundo) {
+<span class="nc" id="L160">        float min = Float.MAX_VALUE;</span>
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">            if (e instanceof Foso f) {</span>
+<span class="nc" id="L163">                float ini = f.getInicio(anchoMundo);</span>
+<span class="nc" id="L164">                float fin = f.getFin(anchoMundo);</span>
+<span class="nc bnc" id="L165" title="All 4 branches missed.">                float d = xMundo &lt; ini ? ini - xMundo : xMundo &gt; fin ? xMundo - fin : 0f;</span>
+<span class="nc" id="L166">                min = Math.min(min, d);</span>
+            }
+<span class="nc" id="L168">        }</span>
+<span class="nc" id="L169">        return min;</span>
+    }
+
+    /** ¿El elemento bloquea el paso a ras de suelo? */
+    private static boolean esObstaculoDeSuelo(ElementoMapa e) {
+<span class="nc bnc" id="L174" title="All 8 branches missed.">        return e instanceof Foso</span>
+            || ((e instanceof Pinchos || e instanceof BloqueSolido) &amp;&amp; e.alturaSobrePiso &lt; 1f);
+    }
+
+    /**
+     * Tramo más largo dentro de [izq, der] sin fosos, pinchos ni muros en el suelo.
+     * Lo usan las zonas de enemigos y los ítems para no aparecer encima de un hueco.
+     * @return {inicio, fin} o null si no queda espacio suficiente
+     */
+    public float[] segmentoLibre(float izq, float der, float anchoMundo, float minimo) {
+<span class="nc" id="L184">        List&lt;float[]&gt; libres = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L185">        libres.add(new float[] {izq, der});</span>
+<span class="nc bnc" id="L186" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc bnc" id="L187" title="All 2 branches missed.">            if (!esObstaculoDeSuelo(e)) {</span>
+<span class="nc" id="L188">                continue;</span>
+            }
+<span class="nc" id="L190">            float oi = e.getX(anchoMundo) - 40f;</span>
+<span class="nc" id="L191">            float of = e.getX(anchoMundo) + e.getAncho() + 40f;</span>
+<span class="nc" id="L192">            List&lt;float[]&gt; nuevos = new ArrayList&lt;&gt;();</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">            for (float[] s : libres) {</span>
+<span class="nc bnc" id="L194" title="All 4 branches missed.">                if (of &lt;= s[0] || oi &gt;= s[1]) {</span>
+<span class="nc" id="L195">                    nuevos.add(s);</span>
+                } else {
+<span class="nc bnc" id="L197" title="All 2 branches missed.">                    if (oi &gt; s[0]) nuevos.add(new float[] {s[0], oi});</span>
+<span class="nc bnc" id="L198" title="All 2 branches missed.">                    if (of &lt; s[1]) nuevos.add(new float[] {of, s[1]});</span>
+                }
+<span class="nc" id="L200">            }</span>
+<span class="nc" id="L201">            libres = nuevos;</span>
+<span class="nc" id="L202">        }</span>
+<span class="nc" id="L203">        float[] mejor = null;</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        for (float[] s : libres) {</span>
+<span class="nc bnc" id="L205" title="All 6 branches missed.">            if (s[1] - s[0] &gt;= minimo &amp;&amp; (mejor == null || s[1] - s[0] &gt; mejor[1] - mejor[0])) {</span>
+<span class="nc" id="L206">                mejor = s;</span>
+            }
+<span class="nc" id="L208">        }</span>
+<span class="nc" id="L209">        return mejor;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Piezas de parkour reutilizables (la x se da como fracción del mapa;
+    // las medidas internas en píxeles para que el salto sea siempre igual)
+    // ------------------------------------------------------------------
+<span class="nc" id="L216">    protected Plataforma.Estilo estiloPlataforma() { return Plataforma.Estilo.PASTO; }</span>
+<span class="nc" id="L217">    protected BloqueSolido.Estilo estiloMuro() { return BloqueSolido.Estilo.COLUMNA_MUSGO; }</span>
+<span class="nc" id="L218">    protected Pinchos.Estilo estiloPinchos() { return Pinchos.Estilo.ESTACAS; }</span>
+
+    /** Plataforma a 'desp' píxeles a la derecha de la fracción dada. */
+    protected Plataforma platEn(float fraccion, float desp, float altura, float ancho) {
+<span class="nc" id="L222">        Plataforma p = new Plataforma(fraccion, altura, ancho, estiloPlataforma());</span>
+<span class="nc" id="L223">        p.conDesplazamiento(desp);</span>
+<span class="nc" id="L224">        return agregar(p);</span>
+    }
+
+    protected Foso fosoEn(float fraccion, float desp, float ancho) {
+<span class="nc" id="L228">        Foso f = new Foso(fraccion, ancho, colorPiso, colorPisoOscuro);</span>
+<span class="nc" id="L229">        f.conDesplazamiento(desp);</span>
+<span class="nc" id="L230">        return agregar(f);</span>
+    }
+
+    /** Foso de 640 px que se cruza con dos escalones. Devuelve el escalón alto. */
+    protected Plataforma piezaFosoEscalones(float f) {
+<span class="nc" id="L235">        fosoEn(f, 0f, 640f);</span>
+<span class="nc" id="L236">        platEn(f, 165f, 80f, 120f);</span>
+<span class="nc" id="L237">        return platEn(f, 390f, 120f, 120f);</span>
+    }
+
+    /** Foso de 720 px con una plataforma que va de lado a lado. */
+    protected Plataforma piezaFosoMovil(float f) {
+<span class="nc" id="L242">        fosoEn(f, 0f, 720f);</span>
+<span class="nc" id="L243">        PlataformaMovil m = new PlataformaMovil(f, 70f, 140f, estiloPlataforma(), 170f, 0f, 4.2f);</span>
+<span class="nc" id="L244">        m.conDesplazamiento(290f);</span>
+<span class="nc" id="L245">        agregar(m);</span>
+<span class="nc" id="L246">        return platEn(f, 290f, 180f, 140f);   // plataforma alta (se alcanza desde la móvil)</span>
+    }
+
+    /** Foso de 620 px con un ascensor que sube y baja, y un último escalón. */
+    protected Plataforma piezaFosoAscensor(float f) {
+<span class="nc" id="L251">        fosoEn(f, 0f, 620f);</span>
+<span class="nc" id="L252">        PlataformaMovil m = new PlataformaMovil(f, 120f, 130f, estiloPlataforma(), 0f, 75f, 3.6f);</span>
+<span class="nc" id="L253">        m.conDesplazamiento(170f);</span>
+<span class="nc" id="L254">        agregar(m);</span>
+<span class="nc" id="L255">        return platEn(f, 400f, 150f, 110f);</span>
+    }
+
+    /** Cama de pinchos de 480 px con dos plataformas por encima. */
+    protected Plataforma piezaPinchos(float f) {
+<span class="nc" id="L260">        Pinchos p = new Pinchos(f, 0f, 480f, 28f, estiloPinchos());</span>
+<span class="nc" id="L261">        p.conDesplazamiento(0f);</span>
+<span class="nc" id="L262">        agregar(p);</span>
+<span class="nc" id="L263">        platEn(f, 40f, 95f, 130f);</span>
+<span class="nc" id="L264">        return platEn(f, 290f, 130f, 140f);</span>
+    }
+
+    /** Muro alto (más que un salto) con un escalón delante para treparlo. */
+    protected Plataforma piezaMuro(float f) {
+<span class="nc" id="L269">        Plataforma escalon = platEn(f, 0f, 100f, 120f);</span>
+<span class="nc" id="L270">        BloqueSolido muro = new BloqueSolido(f, 0f, 56f, 190f, estiloMuro());</span>
+<span class="nc" id="L271">        muro.conDesplazamiento(190f);</span>
+<span class="nc" id="L272">        agregar(muro);</span>
+<span class="nc" id="L273">        return escalon;</span>
+    }
+
+    /** Lugar posible para un ítem sobre el suelo (fracción del mapa completo). */
+    protected void puntoItemSuelo(float fraccionMapa) {
+<span class="nc" id="L278">        puntosItem.add(new PuntoItem(fraccionMapa, null));</span>
+<span class="nc" id="L279">    }</span>
+
+    /** Lugar posible para un ítem en el centro de una plataforma. */
+    protected void puntoItemSobre(ElementoMapa plataforma) {
+<span class="nc" id="L283">        puntosItem.add(new PuntoItem(0f, plataforma));</span>
+<span class="nc" id="L284">    }</span>
+
+    /** Cuántos ítems aparecen al entrar: casi siempre 1, a veces 2. */
+    protected int cantidadItems() {
+<span class="nc bnc" id="L288" title="All 2 branches missed.">        return MathUtils.randomBoolean(0.3f) ? 2 : 1;</span>
+    }
+
+    /** Ítems de ayuda: tipo y lugar al azar entre los puntos posibles del mapa. */
+    public List&lt;Item&gt; crearItems(float anchoMundo) {
+<span class="nc" id="L293">        List&lt;PuntoItem&gt; libres = new ArrayList&lt;&gt;(puntosItem);</span>
+<span class="nc" id="L294">        Collections.shuffle(libres);</span>
+<span class="nc" id="L295">        List&lt;Item&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L296">        int n = Math.min(cantidadItems(), libres.size());</span>
+<span class="nc bnc" id="L297" title="All 2 branches missed.">        for (int i = 0; i &lt; n; i++) {</span>
+<span class="nc" id="L298">            PuntoItem p = libres.get(i);</span>
+            float x;
+            float y;
+<span class="nc bnc" id="L301" title="All 2 branches missed.">            if (p.base == null) {</span>
+<span class="nc" id="L302">                x = p.fraccion * anchoMundo;</span>
+<span class="nc" id="L303">                y = alturaPiso;</span>
+<span class="nc bnc" id="L304" title="All 2 branches missed.">                if (segmentoLibre(x - 40f, x + 40f, anchoMundo, 80f) == null) {</span>
+<span class="nc" id="L305">                    continue;   // justo encima de un foso o pinchos: no se usa</span>
+                }
+            } else {
+<span class="nc" id="L308">                x = p.base.getX(anchoMundo) + p.base.getAncho() / 2f;</span>
+<span class="nc" id="L309">                y = sobre(p.base);</span>
+            }
+<span class="nc" id="L311">            items.add(Item.aleatorio(x - 16f, y));</span>
+        }
+<span class="nc" id="L313">        return items;</span>
+    }
+
+    /** Altura (en px de pantalla) de la superficie de una plataforma. */
+    protected float sobre(ElementoMapa e) {
+<span class="nc" id="L318">        return alturaPiso + e.getAlturaSuperior();</span>
+    }
+
+    /**
+     * Llamar cada frame justo después de jugador.actualizar(...).
+     * Cada elemento decide qué hacerle al personaje (sostenerlo, frenarlo, dañarlo).
+     */
+    public final void resolverColisiones(Personaje jugador, float xAnterior, float yAnterior, float anchoMundo) {
+<span class="nc bnc" id="L326" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc" id="L327">            e.alColisionar(jugador, anchoMundo, xAnterior, yAnterior);</span>
+<span class="nc" id="L328">        }</span>
+<span class="nc" id="L329">    }</span>
+
+    public void actualizar(float delta) {
+<span class="nc" id="L332">        tiempo += delta;</span>
+<span class="nc bnc" id="L333" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc" id="L334">            e.actualizar(delta);</span>
+<span class="nc" id="L335">        }</span>
+<span class="nc" id="L336">    }</span>
+
+    // Tramo que se está dibujando (para que la decoración no quede flotando sobre un foso)
+<span class="nc" id="L339">    private float inicioTramoDibujo = 0f;</span>
+<span class="nc" id="L340">    private float anchoMundoDibujo = 1f;</span>
+
+    /** ¿Se puede poner decoración en [xLocal, xLocal + ancho] del tramo que se dibuja? */
+    protected boolean libre(float xLocal, float ancho) {
+<span class="nc" id="L344">        float a = inicioTramoDibujo + xLocal;</span>
+<span class="nc bnc" id="L345" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {</span>
+<span class="nc bnc" id="L346" title="All 2 branches missed.">            if (e instanceof Foso f) {</span>
+<span class="nc bnc" id="L347" title="All 4 branches missed.">                if (a &lt; f.getFin(anchoMundoDibujo) + 10f &amp;&amp; a + ancho &gt; f.getInicio(anchoMundoDibujo) - 10f) {</span>
+<span class="nc" id="L348">                    return false;</span>
+                }
+            }
+<span class="nc" id="L351">        }</span>
+<span class="nc" id="L352">        return true;</span>
+    }
+
+    /**
+     * Se llama con el ShapeRenderer ya iniciado en modo Filled y la cámara
+     * del mundo puesta. camX = borde izquierdo de lo que se ve.
+     */
+    public final void dibujar(ShapeRenderer sr, float anchoVista, float alto, float camX, float anchoMundo) {
+        // Cielo: fijo en la pantalla
+<span class="nc" id="L361">        sr.identity();</span>
+<span class="nc" id="L362">        sr.translate(camX, 0f, 0f);</span>
+<span class="nc" id="L363">        Recursos.degradado(sr, 0, alturaPiso, anchoVista, alto - alturaPiso, colorHorizonte, colorCielo);</span>
+
+        // Fondo lejano: se mueve más despacio que la cámara (parallax)
+<span class="nc" id="L366">        float anchoFondo = anchoVista + (anchoMundo - anchoVista) * PARALLAX;</span>
+<span class="nc" id="L367">        sr.identity();</span>
+<span class="nc" id="L368">        sr.translate(camX * (1f - PARALLAX), 0f, 0f);</span>
+<span class="nc" id="L369">        dibujarFondo(sr, anchoFondo, alto);     // sol, colinas, montañas...</span>
+
+        // Suelo, decoración y plataformas: en coordenadas del mapa
+<span class="nc" id="L372">        sr.identity();</span>
+<span class="nc" id="L373">        dibujarSuelo(sr, anchoMundo);           // piso con capas y piedritas</span>
+<span class="nc" id="L374">        float anchoTramo = anchoMundo / tramos;</span>
+<span class="nc bnc" id="L375" title="All 2 branches missed.">        for (int i = 0; i &lt; tramos; i++) {</span>
+<span class="nc bnc" id="L376" title="All 4 branches missed.">            if ((i + 1) * anchoTramo &lt; camX - 200f || i * anchoTramo &gt; camX + anchoVista + 200f) {</span>
+<span class="nc" id="L377">                continue;                       // tramo fuera de la vista</span>
+            }
+<span class="nc" id="L379">            sr.identity();</span>
+<span class="nc" id="L380">            sr.translate(i * anchoTramo, 0f, 0f);</span>
+<span class="nc" id="L381">            inicioTramoDibujo = i * anchoTramo;</span>
+<span class="nc" id="L382">            anchoMundoDibujo = anchoMundo;</span>
+<span class="nc" id="L383">            dibujarDecoracion(sr, anchoTramo, alto);   // arbustos, cactus, árboles...</span>
+        }
+<span class="nc" id="L385">        sr.identity();</span>
+<span class="nc bnc" id="L386" title="All 2 branches missed.">        for (ElementoMapa e : elementos) {      // plataformas y obstáculos</span>
+<span class="nc" id="L387">            e.dibujar(sr, anchoMundo);</span>
+<span class="nc" id="L388">        }</span>
+<span class="nc" id="L389">    }</span>
+
+    /** Capa delantera (luciérnagas, polvo, niebla), encima de los personajes. */
+    public final void dibujarCapaAmbiente(ShapeRenderer sr, float anchoVista, float alto, float camX) {
+<span class="nc" id="L393">        sr.identity();</span>
+<span class="nc" id="L394">        sr.translate(camX, 0f, 0f);</span>
+<span class="nc" id="L395">        dibujarAmbiente(sr, anchoVista, alto);</span>
+<span class="nc" id="L396">        sr.identity();</span>
+<span class="nc" id="L397">    }</span>
+
+    /** Se dibuja en coordenadas de pantalla (0..anchoVista). */
+    protected void dibujarAmbiente(ShapeRenderer sr, float ancho, float alto) {
+<span class="nc" id="L401">    }</span>
+
+    protected void dibujarSuelo(ShapeRenderer sr, float ancho) {
+<span class="nc" id="L404">        Recursos.degradado(sr, 0, 0, ancho, alturaPiso, colorPisoOscuro, colorPiso);</span>
+<span class="nc bnc" id="L405" title="All 2 branches missed.">        for (int i = 0; i &lt; piedraX.length; i++) {</span>
+<span class="nc" id="L406">            float t = piedraT[i];</span>
+<span class="nc" id="L407">            sr.setColor(colorPisoOscuro.r, colorPisoOscuro.g, colorPisoOscuro.b, 0.8f);</span>
+<span class="nc" id="L408">            sr.rect(piedraX[i] * ancho, piedraY[i] * (alturaPiso - 20f), t, t * 0.75f);</span>
+<span class="nc" id="L409">            sr.setColor(colorPiso.r * 1.15f, colorPiso.g * 1.15f, colorPiso.b * 1.15f, 0.7f);</span>
+<span class="nc" id="L410">            sr.rect(piedraX[i] * ancho, piedraY[i] * (alturaPiso - 20f) + t * 0.75f, t, 2f);</span>
+        }
+<span class="nc" id="L412">    }</span>
+
+    protected abstract void dibujarFondo(ShapeRenderer sr, float ancho, float alto);
+    protected abstract void dibujarDecoracion(ShapeRenderer sr, float ancho, float alto);
+
+    /** Nube hecha con círculos, reutilizable por los escenarios. */
+    protected void nube(ShapeRenderer sr, float x, float y, float escala) {
+<span class="nc" id="L419">        sr.circle(x, y, 28 * escala);</span>
+<span class="nc" id="L420">        sr.circle(x + 30 * escala, y + 12 * escala, 34 * escala);</span>
+<span class="nc" id="L421">        sr.circle(x + 62 * escala, y, 28 * escala);</span>
+<span class="nc" id="L422">        sr.rect(x, y - 28 * escala, 62 * escala, 28 * escala);</span>
+<span class="nc" id="L423">    }</span>
+
+    /** Nube con sombra inferior que se desplaza lentamente y reaparece por el otro lado. */
+    protected void nubeAnimada(ShapeRenderer sr, float fraccionX, float y, float escala,
+                               float velocidad, float ancho, Color luz, Color sombra) {
+<span class="nc" id="L428">        float recorrido = ancho + 220 * escala;</span>
+<span class="nc" id="L429">        float x = ((fraccionX * ancho + tiempo * velocidad) % recorrido) - 110 * escala;</span>
+<span class="nc" id="L430">        sr.setColor(sombra);</span>
+<span class="nc" id="L431">        nube(sr, x + 4 * escala, y - 6 * escala, escala);</span>
+<span class="nc" id="L432">        sr.setColor(luz);</span>
+<span class="nc" id="L433">        nube(sr, x, y, escala);</span>
+<span class="nc" id="L434">    }</span>
+
+    /** Sol o luna con halos concéntricos. */
+    protected void astro(ShapeRenderer sr, float x, float y, float radio, Color centro, Color halo) {
+<span class="nc bnc" id="L438" title="All 2 branches missed.">        for (int i = 4; i &gt;= 1; i--) {</span>
+<span class="nc" id="L439">            sr.setColor(halo.r, halo.g, halo.b, 0.07f * (5 - i));</span>
+<span class="nc" id="L440">            sr.circle(x, y, radio + i * radio * 0.35f, 40);</span>
+        }
+<span class="nc" id="L442">        sr.setColor(centro);</span>
+<span class="nc" id="L443">        sr.circle(x, y, radio, 40);</span>
+<span class="nc" id="L444">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

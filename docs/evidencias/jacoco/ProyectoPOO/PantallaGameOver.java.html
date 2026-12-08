@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PantallaGameOver.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">PantallaGameOver.java</span></div><h1>PantallaGameOver.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+public class PantallaGameOver implements Screen {
+
+    private final Main juego;
+
+    // Recordar qué personaje eligió el jugador y en qué mapa cayó
+    private final int personajeSeleccionado;
+    private final int nivel;
+
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+
+<span class="nc" id="L23">    private int opcionSeleccionada = 0; // 0 = Reintentar, 1 = Cambiar personaje, 2 = Salir</span>
+    private final BotonPixel[] botones;
+<span class="nc" id="L25">    private float reloj = 0f;</span>
+<span class="nc" id="L26">    private boolean saliendo = false;</span>
+
+<span class="nc" id="L28">    private static final String[] NOMBRES_NIVEL = {&quot;BOSQUE&quot;, &quot;DESIERTO&quot;, &quot;NOCHE&quot;, &quot;REY SOMBRÍO&quot;};</span>
+
+    public PantallaGameOver(Main juego, int personajeSeleccionado) {
+<span class="nc" id="L31">        this(juego, personajeSeleccionado, PantallaJuego.NIVEL_BOSQUE);</span>
+<span class="nc" id="L32">    }</span>
+
+<span class="nc" id="L34">    public PantallaGameOver(Main juego, int personajeSeleccionado, int nivel) {</span>
+<span class="nc" id="L35">        this.juego = juego;</span>
+<span class="nc" id="L36">        this.personajeSeleccionado = personajeSeleccionado;</span>
+<span class="nc" id="L37">        this.nivel = nivel;</span>
+<span class="nc" id="L38">        this.batch = new SpriteBatch();</span>
+<span class="nc" id="L39">        this.shapes = new ShapeRenderer();</span>
+<span class="nc" id="L40">        Gdx.input.setInputProcessor(null);</span>
+<span class="nc" id="L41">        Sonido.detenerMusica();</span>
+<span class="nc" id="L42">        Sonido.reproducir(&quot;game_over&quot;, 1f, false);</span>
+
+<span class="nc" id="L44">        botones = new BotonPixel[] {</span>
+<span class="nc" id="L45">            new BotonPixel(&quot;REINTENTAR&quot;, 340f, 60f, Color.valueOf(&quot;2ecc71&quot;)),</span>
+<span class="nc" id="L46">            new BotonPixel(&quot;CAMBIAR PERSONAJE&quot;, 340f, 60f, Color.valueOf(&quot;3498db&quot;)),</span>
+<span class="nc" id="L47">            new BotonPixel(&quot;SALIR&quot;, 340f, 60f, Color.valueOf(&quot;e74c3c&quot;))</span>
+        };
+<span class="nc" id="L49">    }</span>
+
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L53">        reloj += delta;</span>
+<span class="nc" id="L54">        float ancho = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L55">        float alto = Gdx.graphics.getHeight();</span>
+
+<span class="nc bnc" id="L57" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc" id="L58">            botones[i].ubicar((ancho - botones[i].getAncho()) / 2f, alto * 0.42f - i * 80f);</span>
+<span class="nc bnc" id="L59" title="All 2 branches missed.">            if (botones[i].mouseEncima()) {</span>
+<span class="nc" id="L60">                opcionSeleccionada = i;</span>
+            }
+        }
+
+<span class="nc" id="L64">        int antes = opcionSeleccionada;</span>
+<span class="nc" id="L65">        procesarEntrada();</span>
+<span class="nc bnc" id="L66" title="All 4 branches missed.">        if (!saliendo &amp;&amp; antes != opcionSeleccionada) {</span>
+<span class="nc" id="L67">            Sonido.reproducir(&quot;menu_mover&quot;, 0.6f, false);</span>
+        }
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        if (saliendo) {</span>
+<span class="nc" id="L70">            return;</span>
+        }
+
+<span class="nc" id="L73">        Gdx.gl.glClearColor(0.06f, 0.02f, 0.04f, 1f);</span>
+<span class="nc" id="L74">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L75">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L76">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L77">        shapes.getProjectionMatrix().setToOrtho2D(0, 0, ancho, alto);</span>
+<span class="nc" id="L78">        batch.getProjectionMatrix().setToOrtho2D(0, 0, ancho, alto);</span>
+
+<span class="nc" id="L80">        shapes.begin(ShapeRenderer.ShapeType.Filled);</span>
+<span class="nc" id="L81">        Recursos.degradado(shapes, 0, 0, ancho, alto, Color.valueOf(&quot;3a0a14&quot;), Color.valueOf(&quot;0a0206&quot;));</span>
+        // Cenizas que caen
+<span class="nc bnc" id="L83" title="All 2 branches missed.">        for (int i = 0; i &lt; 60; i++) {</span>
+<span class="nc" id="L84">            float vel = 0.03f + (i % 5) * 0.012f;</span>
+<span class="nc" id="L85">            float y = alto - ((i * 0.137f + reloj * vel) % 1f) * alto;</span>
+<span class="nc" id="L86">            float x = ancho * ((i * 0.0713f) % 1f) + MathUtils.sin(reloj + i) * 20f;</span>
+<span class="nc" id="L87">            shapes.setColor(1f, 0.35f + (i % 3) * 0.15f, 0.2f, 0.5f);</span>
+<span class="nc" id="L88">            shapes.rect(x, y, 3, 3);</span>
+        }
+<span class="nc bnc" id="L90" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc bnc" id="L91" title="All 2 branches missed.">            botones[i].dibujar(shapes, i == opcionSeleccionada, delta);</span>
+        }
+<span class="nc" id="L93">        shapes.end();</span>
+
+<span class="nc" id="L95">        batch.begin();</span>
+<span class="nc" id="L96">        batch.setColor(1f, 1f, 1f, 0.9f);</span>
+<span class="nc" id="L97">        batch.draw(Recursos.vineta(), 0, 0, ancho, alto);</span>
+<span class="nc" id="L98">        float temblor = MathUtils.sin(reloj * 3f) * 3f;</span>
+<span class="nc" id="L99">        Recursos.textoCentrado(batch, &quot;GAME OVER&quot;, ancho / 2f, alto * 0.80f + temblor, 10f, Color.valueOf(&quot;ff3b4a&quot;));</span>
+<span class="nc" id="L100">        String donde = &quot;CAÍSTE EN: &quot; + NOMBRES_NIVEL[MathUtils.clamp(nivel, 0, 3)];</span>
+<span class="nc" id="L101">        Recursos.textoCentrado(batch, donde, ancho / 2f, alto * 0.80f - 100f, 3f, Color.valueOf(&quot;e0c9c9&quot;));</span>
+<span class="nc" id="L102">        Recursos.textoCentrado(batch, &quot;REINTENTAR TE DEVUELVE A ESTE MAPA CON TODAS TUS VIDAS&quot;,</span>
+<span class="nc" id="L103">            ancho / 2f, alto * 0.80f - 140f, 2f, Color.valueOf(&quot;9a8a8a&quot;));</span>
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        for (BotonPixel b : botones) {</span>
+<span class="nc" id="L105">            b.dibujarTexto(batch);</span>
+        }
+<span class="nc" id="L107">        Recursos.textoCentrado(batch, &quot;TECLAS [1] [2] [3]  O  FLECHAS + ENTER&quot;, ancho / 2f, 50f, 2f,</span>
+<span class="nc" id="L108">            Color.valueOf(&quot;8a7f8f&quot;));</span>
+<span class="nc" id="L109">        batch.end();</span>
+<span class="nc" id="L110">    }</span>
+
+    private void procesarEntrada() {
+<span class="nc bnc" id="L113" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">            if (botones[i].clicado()) {</span>
+<span class="nc" id="L115">                ejecutar(i);</span>
+<span class="nc" id="L116">                return;</span>
+            }
+        }
+<span class="nc bnc" id="L119" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1)) {</span>
+<span class="nc" id="L120">            ejecutar(0);</span>
+<span class="nc" id="L121">            return;</span>
+        }
+<span class="nc bnc" id="L123" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_2)) {</span>
+<span class="nc" id="L124">            ejecutar(1);</span>
+<span class="nc" id="L125">            return;</span>
+        }
+<span class="nc bnc" id="L127" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_3) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_3)) {</span>
+<span class="nc" id="L128">            ejecutar(2);</span>
+<span class="nc" id="L129">            return;</span>
+        }
+<span class="nc bnc" id="L131" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {</span>
+<span class="nc" id="L132">            opcionSeleccionada = (opcionSeleccionada + 2) % 3;</span>
+        }
+<span class="nc bnc" id="L134" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {</span>
+<span class="nc" id="L135">            opcionSeleccionada = (opcionSeleccionada + 1) % 3;</span>
+        }
+<span class="nc bnc" id="L137" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {</span>
+<span class="nc" id="L138">            ejecutar(opcionSeleccionada);</span>
+        }
+<span class="nc" id="L140">    }</span>
+
+    private void ejecutar(int opcion) {
+<span class="nc" id="L143">        Sonido.reproducir(&quot;menu_aceptar&quot;, 1f, false);</span>
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (opcion == 0) {</span>
+<span class="nc" id="L145">            reintentar();</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        } else if (opcion == 1) {</span>
+<span class="nc" id="L147">            cambiarPersonaje();</span>
+        } else {
+<span class="nc" id="L149">            salir();</span>
+        }
+<span class="nc" id="L151">    }</span>
+
+    private void reintentar() {
+<span class="nc" id="L154">        saliendo = true;</span>
+<span class="nc" id="L155">        float x = 150f;</span>
+<span class="nc" id="L156">        float y = 100f;</span>
+<span class="nc" id="L157">        float ancho = 48f;</span>
+<span class="nc" id="L158">        float alto = 64f;</span>
+
+        Personaje personaje;
+
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (personajeSeleccionado == 2) {</span>
+<span class="nc" id="L163">            personaje = new PRS2(x, y, ancho, alto);</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">        } else if (personajeSeleccionado == 3) {</span>
+<span class="nc" id="L165">            personaje = new PRS3(x, y, ancho, alto);</span>
+        } else {
+<span class="nc" id="L167">            personaje = new PRS1(x, y, ancho, alto);</span>
+        }
+
+        Escenario escenario;
+<span class="nc bnc" id="L171" title="All 4 branches missed.">        switch (nivel) {</span>
+<span class="nc" id="L172">            case PantallaJuego.NIVEL_DESIERTO: escenario = new EscenarioDesierto(); break;</span>
+<span class="nc" id="L173">            case PantallaJuego.NIVEL_NOCHE:    escenario = new EscenarioNoche(); break;</span>
+<span class="nc" id="L174">            case PantallaJuego.NIVEL_JEFE:     escenario = new EscenarioJefe(); break;</span>
+<span class="nc" id="L175">            default:                           escenario = new EscenarioPradera(); break;</span>
+        }
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        if (nivel != PantallaJuego.NIVEL_BOSQUE) {</span>
+<span class="nc" id="L178">            personaje.colocarEn(2f, 100f);</span>
+        }
+
+<span class="nc" id="L181">        juego.setScreen(new PantallaJuego(juego, escenario, personaje));</span>
+<span class="nc" id="L182">        dispose();</span>
+<span class="nc" id="L183">    }</span>
+
+    // Volver al selector para elegir otro personaje
+    private void cambiarPersonaje() {
+<span class="nc" id="L187">        saliendo = true;</span>
+<span class="nc" id="L188">        juego.setScreen(new SelectorPersonaje(juego));</span>
+<span class="nc" id="L189">        dispose();</span>
+<span class="nc" id="L190">    }</span>
+
+    private void salir() {
+<span class="nc" id="L193">        saliendo = true;</span>
+<span class="nc" id="L194">        Gdx.app.exit();</span>
+<span class="nc" id="L195">    }</span>
+
+<span class="nc" id="L197">    @Override public void show() {}</span>
+<span class="nc" id="L198">    @Override public void resize(int width, int height) {}</span>
+<span class="nc" id="L199">    @Override public void pause() {}</span>
+<span class="nc" id="L200">    @Override public void resume() {}</span>
+<span class="nc" id="L201">    @Override public void hide() {}</span>
+
+    @Override
+    public void dispose() {
+<span class="nc" id="L205">        batch.dispose();</span>
+<span class="nc" id="L206">        shapes.dispose();</span>
+<span class="nc" id="L207">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

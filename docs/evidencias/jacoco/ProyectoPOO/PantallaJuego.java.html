@@ -1,0 +1,1816 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PantallaJuego.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">PantallaJuego.java</span></div><h1>PantallaJuego.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import java.util.ArrayList;
+import java.util.List;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+
+/**
+ * Pantalla principal del juego.
+ *
+ * Recorrido: Bosque -&gt; Desierto -&gt; Noche -&gt; Arena del jefe.
+ * Al tocar el borde derecho de un mapa el jugador aparece en el borde
+ * izquierdo del siguiente. En la arena del jefe los bordes no llevan a
+ * ningún lado: solo queda derrotar al Rey Sombrío.
+ */
+public class PantallaJuego implements Screen {
+
+    private final Main game;
+    private SpriteBatch batch;
+    private ShapeRenderer shapeRenderer;
+    private OrthographicCamera camara;
+<span class="nc" id="L30">    private final Matrix4 matrizHud = new Matrix4();</span>
+
+    // Personaje e ítems
+    private Personaje jugador;
+    private int personajeSeleccionado;
+    private HabilidadEspecial habilidadEspecial;
+
+    // Área del golpe especial del Guerrero
+<span class="nc" id="L38">    private boolean golpeEspecialActivo = false;</span>
+<span class="nc" id="L39">    private float tiempoGolpeEspecial = 0f;</span>
+
+    // Tiempo mínimo entre golpes
+<span class="nc" id="L42">    private float cooldownGolpe = 0f;</span>
+<span class="nc" id="L43">    private final float duracionCooldownGolpe = 0.5f;</span>
+
+    // Cooldown independiente para habilidades especiales
+<span class="nc" id="L46">    private float cooldownAtaqueEspecial = 0f;</span>
+<span class="nc" id="L47">    private boolean ataqueEspecialDisponible = true;</span>
+<span class="nc" id="L48">    private final float duracionCooldownAtaqueEspecial = 2f;</span>
+
+<span class="nc" id="L50">    private final float duracionGolpeEspecial = 0.2f;</span>
+<span class="nc" id="L51">    private final float alcanceGolpeEspecial = 80f;</span>
+<span class="nc" id="L52">    private final float alturaGolpeEspecial = 50f;</span>
+
+    // Cooldown exclusivo del escudo del Guerrero
+<span class="nc" id="L55">    private float cooldownEscudo = 0f;</span>
+<span class="nc" id="L56">    private final float duracionCooldownEscudo = 10f;</span>
+
+    // Estadísticas para el sistema adaptativo
+<span class="nc" id="L59">    private final EstadisticasJugador estadisticas = new EstadisticasJugador();</span>
+
+    // Evaluador del sistema adaptativo
+<span class="nc" id="L62">    private final EvaluadorRendimiento evaluador = new EvaluadorRendimiento();</span>
+
+    // Selector de estrategias mediante Java Reflection
+<span class="nc" id="L65">    private final SelectorEstrategia selectorEstrategia = new SelectorEstrategia();</span>
+
+    // Historial de decisiones del sistema adaptativo
+<span class="nc" id="L68">    private final RegistroDecisiones registroDecisiones = new RegistroDecisiones();</span>
+
+    // Evitar que la ayuda automática se active varias veces
+<span class="nc" id="L71">    private boolean ayudaAutomaticaUtilizada = false;</span>
+
+    // Recordar el último rendimiento evaluado
+<span class="nc" id="L74">    private String ultimoRendimiento = &quot;&quot;;</span>
+
+    // Recordar cuántos enemigos había derrotado el jugador
+<span class="nc" id="L77">    private int enemigosDerrotadosAnteriores = 0;</span>
+
+    // Vidas antes de comprobar si el jugador recibió daño
+<span class="nc" id="L80">    private int vidasAnteriores = -1;</span>
+
+    // Efecto visual del teletransporte del Mago
+<span class="nc" id="L83">    private boolean efectoTeletransporteActivo = false;</span>
+<span class="nc" id="L84">    private float tiempoEfectoTeletransporte = 0f;</span>
+<span class="nc" id="L85">    private final float duracionEfectoTeletransporte = 0.25f;</span>
+
+<span class="nc" id="L87">    private List&lt;Item&gt; items = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L88">    private ArrayList&lt;ProyectilMagico&gt; proyectilesMagicos = new ArrayList&lt;&gt;();</span>
+
+    // Explosión mágica especial del Mago
+<span class="nc" id="L91">    private boolean explosionMagicaActiva = false;</span>
+<span class="nc" id="L92">    private float tiempoExplosionMagica = 0f;</span>
+<span class="nc" id="L93">    private final float duracionExplosionMagica = 0.35f;</span>
+<span class="nc" id="L94">    private final float radioExplosionMagica = 100f;</span>
+
+<span class="nc" id="L96">    private ArrayList&lt;Flecha&gt; flechas = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L97">    private ArrayList&lt;ProyectilMagico&gt; ondasEspada = new ArrayList&lt;&gt;();</span>
+
+    // ---------------- Niveles ----------------
+    public static final int NIVEL_BOSQUE = 0;
+    public static final int NIVEL_DESIERTO = 1;
+    public static final int NIVEL_NOCHE = 2;
+    public static final int NIVEL_JEFE = 3;
+<span class="nc" id="L104">    private static final String[] NOMBRES_NIVEL = {&quot;BOSQUE&quot;, &quot;DESIERTO&quot;, &quot;NOCHE&quot;, &quot;REY SOMBRÍO&quot;};</span>
+<span class="nc" id="L105">    private static final String[] MUSICA_NIVEL = {&quot;bosque&quot;, &quot;desierto&quot;, &quot;noche&quot;, &quot;jefe&quot;};</span>
+
+    private Escenario escenario;
+<span class="nc" id="L108">    private int nivelActual = NIVEL_BOSQUE;</span>
+
+    // Cámara que sigue al jugador: el mapa mide varias pantallas de ancho
+    private float anchoMundo;
+<span class="nc" id="L112">    private float camX = 0f;</span>
+    private static final float PROBABILIDAD_DROP = 0.12f;   // ítem al derrotar un enemigo
+
+    // Último lugar seguro del suelo (para reaparecer si cae a un foso)
+<span class="nc" id="L116">    private float puntoSeguroX = 150f;</span>
+
+    // ---------------- Enemigos y combate ----------------
+<span class="nc" id="L119">    private List&lt;Enemigo&gt; enemigos = new ArrayList&lt;&gt;();</span>
+    private JefeFinal jefe;
+<span class="nc" id="L121">    private int enemigosEnNivel = 0;</span>
+<span class="nc" id="L122">    private final Efectos efectos = new Efectos();</span>
+<span class="nc" id="L123">    private final Combate combate = new Combate(efectos);</span>
+<span class="nc" id="L124">    private int contadorAtaques = 0;</span>
+<span class="nc" id="L125">    private int idGolpeGuerrero = -1;</span>
+<span class="nc" id="L126">    private int idExplosionMago = -1;</span>
+
+    // Daño de cada ataque del jugador
+    private static final int DANIO_ESPADAZO = 2;
+    private static final int DANIO_ONDA = 2;
+    private static final int DANIO_BOLA = 1;
+    private static final int DANIO_EXPLOSION = 3;
+    private static final int DANIO_FLECHA = 1;
+
+    // ---------------- Presentación ----------------
+<span class="nc" id="L136">    private float tiempoNivel = 0f;</span>
+<span class="nc" id="L137">    private float tiempoTotal = 0f;</span>
+<span class="nc" id="L138">    private float fundido = 1f;          // negro que se aclara al entrar a un mapa</span>
+<span class="nc" id="L139">    private float tiempoBanner = 0f;</span>
+<span class="nc" id="L140">    private float tiempoVictoria = -1f;</span>
+<span class="nc" id="L141">    private boolean pausado = false;</span>
+<span class="nc" id="L142">    private boolean tutorialAbierto = false;</span>
+<span class="nc" id="L143">    private Dialogo dialogo = null;</span>
+<span class="nc" id="L144">    private boolean dialogoMostrado = false;</span>
+<span class="nc" id="L145">    private int tipoDialogo = 1;            // 1 = presentación, 2 o 3 = cambio de fase</span>
+<span class="nc" id="L146">    private String anuncioFase = null;</span>
+<span class="nc" id="L147">    private float tiempoAnuncio = 0f;</span>
+<span class="nc" id="L148">    private boolean saliendo = false;</span>
+<span class="nc" id="L149">    private float reloj = 0f;</span>
+
+<span class="nc" id="L151">    private final Color tmp = new Color();</span>
+<span class="nc" id="L152">    private static final Color PANEL = new Color(0.06f, 0.05f, 0.10f, 0.78f);</span>
+<span class="nc" id="L153">    private static final Color PANEL_BORDE = new Color(0.95f, 0.85f, 0.55f, 0.9f);</span>
+<span class="nc" id="L154">    private static final Color DORADO = Color.valueOf(&quot;ffd54f&quot;);</span>
+<span class="nc" id="L155">    private static final Color GRIS = Color.valueOf(&quot;b9b4c9&quot;);</span>
+
+    // Constructor principal con personaje elegido
+<span class="nc" id="L158">    public PantallaJuego(Main game, Escenario escenario, Personaje jugadorElegido) {</span>
+
+        // Preparar la base de datos del sistema adaptativo
+<span class="nc" id="L161">        ConexionBD.crearTabla();</span>
+
+<span class="nc" id="L163">        this.game = game;</span>
+
+<span class="nc" id="L165">        batch = new SpriteBatch();</span>
+<span class="nc" id="L166">        shapeRenderer = new ShapeRenderer();</span>
+<span class="nc" id="L167">        camara = new OrthographicCamera();</span>
+<span class="nc" id="L168">        camara.setToOrtho(false, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());</span>
+<span class="nc" id="L169">        matrizHud.setToOrtho2D(0, 0, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());</span>
+<span class="nc" id="L170">        Gdx.input.setInputProcessor(null);</span>
+
+        // Asignar personaje elegido (por defecto PRS1)
+<span class="nc bnc" id="L173" title="All 2 branches missed.">        if (jugadorElegido != null) {</span>
+<span class="nc" id="L174">            this.jugador = jugadorElegido;</span>
+        } else {
+<span class="nc" id="L176">            this.jugador = new PRS1(</span>
+                150f,
+<span class="nc bnc" id="L178" title="All 2 branches missed.">                escenario != null ? escenario.getAlturaPiso() : 100f,</span>
+                48f,
+                64f
+            );
+        }
+
+        // Identificar al personaje y asignarle su habilidad especial
+<span class="nc bnc" id="L185" title="All 2 branches missed.">        if (jugador instanceof PRS2) {</span>
+<span class="nc" id="L186">            personajeSeleccionado = 2;</span>
+<span class="nc" id="L187">            habilidadEspecial = new HabilidadMago();</span>
+
+<span class="nc bnc" id="L189" title="All 2 branches missed.">        } else if (jugador instanceof PRS3) {</span>
+<span class="nc" id="L190">            personajeSeleccionado = 3;</span>
+<span class="nc" id="L191">            habilidadEspecial = new HabilidadArquero();</span>
+
+        } else {
+<span class="nc" id="L194">            personajeSeleccionado = 1;</span>
+<span class="nc" id="L195">            habilidadEspecial = new HabilidadGuerrero();</span>
+        }
+
+        // Empezar en el nivel que corresponda al escenario recibido
+<span class="nc" id="L199">        int nivelInicial = NIVEL_BOSQUE;</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">        if (escenario instanceof EscenarioDesierto) {</span>
+<span class="nc" id="L201">            nivelInicial = NIVEL_DESIERTO;</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">        } else if (escenario instanceof EscenarioNoche) {</span>
+<span class="nc" id="L203">            nivelInicial = NIVEL_NOCHE;</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        } else if (escenario instanceof EscenarioJefe) {</span>
+<span class="nc" id="L205">            nivelInicial = NIVEL_JEFE;</span>
+        }
+<span class="nc" id="L207">        cargarNivel(nivelInicial, false);</span>
+        // Al empezar una partida nueva se explica cómo se juega con este héroe
+<span class="nc bnc" id="L209" title="All 2 branches missed.">        tutorialAbierto = nivelInicial == NIVEL_BOSQUE;</span>
+<span class="nc" id="L210">    }</span>
+
+    public PantallaJuego(Main game, Escenario escenario) {
+<span class="nc" id="L213">        this(game, escenario, null);</span>
+<span class="nc" id="L214">    }</span>
+
+    public PantallaJuego(Main game) {
+<span class="nc" id="L217">        this(game, new EscenarioPradera(), null);</span>
+<span class="nc" id="L218">    }</span>
+
+    // ------------------------------------------------------------------
+    // Niveles
+    // ------------------------------------------------------------------
+    private static Escenario crearEscenario(int nivel) {
+<span class="nc bnc" id="L224" title="All 4 branches missed.">        switch (nivel) {</span>
+<span class="nc" id="L225">            case NIVEL_DESIERTO: return new EscenarioDesierto();</span>
+<span class="nc" id="L226">            case NIVEL_NOCHE:    return new EscenarioNoche();</span>
+<span class="nc" id="L227">            case NIVEL_JEFE:     return new EscenarioJefe();</span>
+<span class="nc" id="L228">            default:             return new EscenarioPradera();</span>
+        }
+    }
+
+    /**
+     * Prepara un mapa: escenario, enemigos de sus zonas e ítems.
+     * @param entrarPorIzquierda true cuando el jugador llega desde el mapa anterior
+     */
+    void cargarNivel(int nivel, boolean entrarPorIzquierda) {
+<span class="nc" id="L237">        nivelActual = MathUtils.clamp(nivel, NIVEL_BOSQUE, NIVEL_JEFE);</span>
+<span class="nc" id="L238">        escenario = crearEscenario(nivelActual);</span>
+<span class="nc" id="L239">        float w = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L240">        float h = Gdx.graphics.getHeight();</span>
+
+<span class="nc" id="L242">        anchoMundo = escenario.getAnchoMundo(w);</span>
+<span class="nc" id="L243">        jugador.setAnchoMundo(anchoMundo);</span>
+
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        for (Item item : items) {</span>
+<span class="nc" id="L246">            item.dispose();</span>
+<span class="nc" id="L247">        }</span>
+<span class="nc" id="L248">        items = new ArrayList&lt;&gt;(escenario.crearItems(anchoMundo));</span>
+
+<span class="nc" id="L250">        enemigos = escenario.crearEnemigos(anchoMundo);</span>
+<span class="nc" id="L251">        jefe = null;</span>
+<span class="nc bnc" id="L252" title="All 2 branches missed.">        if (escenario instanceof EscenarioJefe arena) {</span>
+<span class="nc" id="L253">            jefe = arena.crearJefe(w, h);</span>
+<span class="nc" id="L254">            enemigos.add(jefe);</span>
+        }
+<span class="nc" id="L256">        enemigosEnNivel = enemigos.size();</span>
+
+<span class="nc" id="L258">        combate.proyectiles.clear();</span>
+<span class="nc" id="L259">        combate.anchoPantalla = anchoMundo;</span>
+<span class="nc" id="L260">        combate.altoPantalla = h;</span>
+<span class="nc" id="L261">        combate.alturaPiso = escenario.getAlturaPiso();</span>
+<span class="nc" id="L262">        flechas.clear();</span>
+<span class="nc" id="L263">        proyectilesMagicos.clear();</span>
+<span class="nc" id="L264">        ondasEspada.clear();</span>
+<span class="nc" id="L265">        efectos.limpiar();</span>
+
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        if (entrarPorIzquierda) {</span>
+<span class="nc" id="L268">            jugador.colocarEn(2f, escenario.getAlturaPiso());</span>
+<span class="nc bnc" id="L269" title="All 2 branches missed.">        } else if (jugador.getY() &lt; escenario.getAlturaPiso()) {</span>
+<span class="nc" id="L270">            jugador.colocarEn(jugador.getX(), escenario.getAlturaPiso());</span>
+        }
+
+<span class="nc" id="L273">        puntoSeguroX = jugador.getX();</span>
+
+        // La cámara empieza donde está el jugador (sin deslizarse)
+<span class="nc" id="L276">        camX = MathUtils.clamp(jugador.getX() + jugador.getAncho() / 2f - w / 2f, 0f, anchoMundo - w);</span>
+
+<span class="nc" id="L278">        tiempoNivel = 0f;</span>
+<span class="nc" id="L279">        fundido = 1f;</span>
+<span class="nc" id="L280">        Sonido.musica(MUSICA_NIVEL[nivelActual]);</span>
+<span class="nc bnc" id="L281" title="All 2 branches missed.">        if (entrarPorIzquierda) {</span>
+<span class="nc" id="L282">            Sonido.reproducir(&quot;portal&quot;);</span>
+        }
+<span class="nc bnc" id="L284" title="All 2 branches missed.">        if (escenario.esArenaJefe()) {</span>
+<span class="nc" id="L285">            Sonido.reproducir(&quot;jefe_rugido&quot;, 0.8f, false);</span>
+        }
+<span class="nc bnc" id="L287" title="All 2 branches missed.">        tiempoBanner = escenario.esArenaJefe() ? 3.4f : 2.6f;</span>
+<span class="nc" id="L288">        System.out.println(&quot;Entrando a: &quot; + escenario.getNombre()</span>
+            + &quot; (&quot; + enemigosEnNivel + &quot; enemigos)&quot;);
+<span class="nc" id="L290">    }</span>
+
+    private boolean hayColision(Item item) {
+<span class="nc bnc" id="L293" title="All 2 branches missed.">        return jugador.getX() &lt; item.getX() + item.getAncho()</span>
+<span class="nc bnc" id="L294" title="All 2 branches missed.">            &amp;&amp; jugador.getX() + jugador.getAncho() &gt; item.getX()</span>
+<span class="nc bnc" id="L295" title="All 2 branches missed.">            &amp;&amp; jugador.getY() &lt; item.getY() + item.getAlto()</span>
+<span class="nc bnc" id="L296" title="All 2 branches missed.">            &amp;&amp; jugador.getY() + jugador.getAlto() &gt; item.getY();</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Bucle principal
+    // ------------------------------------------------------------------
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L304">        delta = Math.min(delta, 1f / 30f);</span>
+<span class="nc" id="L305">        reloj += delta;</span>
+
+<span class="nc bnc" id="L307" title="All 4 branches missed.">        if (dialogo == null &amp;&amp; !tutorialAbierto</span>
+<span class="nc bnc" id="L308" title="All 2 branches missed.">                &amp;&amp; Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {</span>
+<span class="nc bnc" id="L309" title="All 2 branches missed.">            pausado = !pausado;</span>
+<span class="nc" id="L310">            Sonido.atenuarMusica(pausado);</span>
+<span class="nc" id="L311">            Sonido.reproducir(&quot;menu_aceptar&quot;);</span>
+        }
+<span class="nc bnc" id="L313" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.N)) {</span>
+<span class="nc" id="L314">            Sonido.alternarSilencio();</span>
+        }
+        // Conversación con el jefe: el juego se detiene mientras hablan
+<span class="nc bnc" id="L317" title="All 2 branches missed.">        if (dialogo != null) {</span>
+<span class="nc" id="L318">            dialogo.actualizar(delta);</span>
+<span class="nc" id="L319">            efectos.actualizar(delta);</span>
+<span class="nc" id="L320">            escenario.actualizar(delta);</span>
+<span class="nc" id="L321">            fundido = Math.max(0f, fundido - delta * 1.6f);</span>
+<span class="nc" id="L322">            tiempoBanner = Math.max(0f, tiempoBanner - delta);</span>
+<span class="nc bnc" id="L323" title="All 2 branches missed.">            if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {</span>
+<span class="nc" id="L324">                dialogo.saltar();</span>
+<span class="nc bnc" id="L325" title="All 4 branches missed.">            } else if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)</span>
+<span class="nc bnc" id="L326" title="All 2 branches missed.">                    || Gdx.input.justTouched()) {</span>
+<span class="nc" id="L327">                dialogo.avanzar();</span>
+            }
+<span class="nc bnc" id="L329" title="All 2 branches missed.">            if (dialogo.terminado()) {</span>
+<span class="nc" id="L330">                dialogo = null;</span>
+<span class="nc bnc" id="L331" title="All 4 branches missed.">                if (jefe != null &amp;&amp; tipoDialogo == 1) {</span>
+<span class="nc" id="L332">                    jefe.empezarPelea();</span>
+<span class="nc bnc" id="L333" title="All 2 branches missed.">                } else if (jefe != null) {</span>
+<span class="nc" id="L334">                    jefe.empezarFase();       // la barra se vuelve a llenar</span>
+<span class="nc" id="L335">                    anuncioFase = &quot;FASE &quot; + tipoDialogo;</span>
+<span class="nc" id="L336">                    tiempoAnuncio = 3.2f;</span>
+                }
+<span class="nc" id="L338">                Sonido.reproducir(&quot;jefe_rugido&quot;, 1f, false);</span>
+<span class="nc" id="L339">                efectos.temblar(8f, 0.5f);</span>
+            }
+<span class="nc" id="L341">            dibujarTodo();</span>
+<span class="nc" id="L342">            return;</span>
+        }
+<span class="nc bnc" id="L344" title="All 2 branches missed.">        if (tutorialAbierto) {</span>
+<span class="nc" id="L345">            fundido = Math.max(0f, fundido - delta * 1.6f);</span>
+<span class="nc" id="L346">            escenario.actualizar(delta);</span>
+<span class="nc bnc" id="L347" title="All 4 branches missed.">            if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)</span>
+<span class="nc bnc" id="L348" title="All 2 branches missed.">                    || Gdx.input.justTouched()) {</span>
+<span class="nc" id="L349">                tutorialAbierto = false;</span>
+<span class="nc" id="L350">                Sonido.reproducir(&quot;menu_aceptar&quot;, 1f, false);</span>
+            }
+<span class="nc" id="L352">            dibujarTodo();</span>
+<span class="nc" id="L353">            return;</span>
+        }
+<span class="nc bnc" id="L355" title="All 2 branches missed.">        if (pausado) {</span>
+<span class="nc bnc" id="L356" title="All 2 branches missed.">            if (Gdx.input.isKeyJustPressed(Input.Keys.M)) {</span>
+<span class="nc" id="L357">                saliendo = true;</span>
+<span class="nc" id="L358">                Sonido.atenuarMusica(false);</span>
+<span class="nc" id="L359">                game.setScreen(new Menus(game));</span>
+<span class="nc" id="L360">                dispose();</span>
+<span class="nc" id="L361">                return;</span>
+            }
+<span class="nc" id="L363">            dibujarTodo();</span>
+<span class="nc" id="L364">            return;</span>
+        }
+
+<span class="nc" id="L367">        actualizar(delta);</span>
+<span class="nc bnc" id="L368" title="All 2 branches missed.">        if (saliendo) {</span>
+<span class="nc" id="L369">            return;</span>
+        }
+<span class="nc" id="L371">        dibujarTodo();</span>
+<span class="nc" id="L372">    }</span>
+
+    private void actualizar(float delta) {
+<span class="nc" id="L375">        tiempoNivel += delta;</span>
+<span class="nc" id="L376">        tiempoTotal += delta;</span>
+<span class="nc" id="L377">        fundido = Math.max(0f, fundido - delta * 1.6f);</span>
+<span class="nc" id="L378">        tiempoBanner = Math.max(0f, tiempoBanner - delta);</span>
+<span class="nc" id="L379">        escenario.actualizar(delta);</span>
+<span class="nc" id="L380">        efectos.actualizar(delta);</span>
+
+<span class="nc" id="L382">        procesarAtaques();</span>
+<span class="nc" id="L383">        actualizarTemporizadores(delta);</span>
+<span class="nc" id="L384">        actualizarProyectilesJugador(delta);</span>
+
+        // Actualizar movimiento y stamina
+<span class="nc" id="L387">        float xAnterior = jugador.getX();</span>
+<span class="nc" id="L388">        float yAnterior = jugador.getY();</span>
+<span class="nc" id="L389">        boolean estabaEnSuelo = jugador.estaEnSuelo();</span>
+<span class="nc" id="L390">        float vyAnterior = jugador.velocidadY;</span>
+
+        // Si el centro del jugador está sobre un foso, no hay suelo debajo
+<span class="nc" id="L393">        float centroJugador = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc bnc" id="L394" title="All 2 branches missed.">        float piso = escenario.hayFoso(centroJugador, anchoMundo) ? -100000f : escenario.getAlturaPiso();</span>
+
+<span class="nc" id="L396">        jugador.actualizar(</span>
+            delta,
+            piso
+        );
+
+        // Sonido de salto / doble salto (la velocidad vertical se reinició hacia arriba)
+<span class="nc bnc" id="L402" title="All 6 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE) &amp;&amp; jugador.velocidadY &gt; 400f</span>
+                &amp;&amp; jugador.velocidadY &gt; vyAnterior + 100f) {
+<span class="nc bnc" id="L404" title="All 2 branches missed.">            Sonido.reproducir(estabaEnSuelo ? &quot;salto&quot; : &quot;doble_salto&quot;, 0.6f, true);</span>
+        }
+
+        // Plataformas, bloques sólidos y obstáculos del escenario
+<span class="nc" id="L408">        escenario.resolverColisiones(jugador, xAnterior, yAnterior, anchoMundo);</span>
+
+        // La cámara sigue al jugador hasta los bordes del mapa
+<span class="nc" id="L411">        float vista = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L412">        float objetivoCam = MathUtils.clamp(jugador.getX() + jugador.getAncho() / 2f - vista / 2f,</span>
+<span class="nc" id="L413">            0f, Math.max(0f, anchoMundo - vista));</span>
+<span class="nc" id="L414">        camX += (objetivoCam - camX) * Math.min(1f, delta * 7f);</span>
+<span class="nc" id="L415">        combate.camX = camX;</span>
+<span class="nc" id="L416">        combate.jugadorX = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L417">        combate.jugadorY = jugador.getY() + jugador.getAlto() / 2f;</span>
+<span class="nc" id="L418">        combate.anchoVista = vista;</span>
+
+<span class="nc" id="L420">        efectosDeMovimiento(estabaEnSuelo);</span>
+
+        // Recordar el último lugar seguro y reaparecer si cae a un foso
+<span class="nc" id="L423">        float centro = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc bnc" id="L424" title="All 4 branches missed.">        if (jugador.estaEnSuelo() &amp;&amp; jugador.getY() &lt;= escenario.getAlturaPiso() + 1f</span>
+<span class="nc bnc" id="L425" title="All 2 branches missed.">                &amp;&amp; escenario.distanciaAFoso(centro, anchoMundo) &gt; 70f) {</span>
+<span class="nc" id="L426">            puntoSeguroX = jugador.getX();</span>
+        }
+<span class="nc bnc" id="L428" title="All 2 branches missed.">        if (jugador.getY() &lt; -140f) {</span>
+<span class="nc" id="L429">            caerAlFoso();</span>
+        }
+
+        // Pasar al siguiente mapa por el borde derecho
+<span class="nc bnc" id="L433" title="All 2 branches missed.">        if (comprobarBordeDerecho()) {</span>
+<span class="nc" id="L434">            return;</span>
+        }
+
+<span class="nc" id="L437">        actualizarEnemigos(delta);</span>
+<span class="nc bnc" id="L438" title="All 2 branches missed.">        if (!combate.enemigosNuevos.isEmpty()) {         // siervos invocados por el jefe</span>
+<span class="nc" id="L439">            enemigos.addAll(combate.enemigosNuevos);</span>
+<span class="nc" id="L440">            combate.enemigosNuevos.clear();</span>
+        }
+        // Cuando el jefe aterriza, empieza la conversación
+<span class="nc bnc" id="L443" title="All 12 branches missed.">        if (jefe != null &amp;&amp; jefe.estaEntrando() &amp;&amp; jefe.haAterrizado() &amp;&amp; dialogo == null</span>
+                &amp;&amp; !dialogoMostrado &amp;&amp; tiempoNivel &gt; 1.6f) {
+<span class="nc" id="L445">            dialogo = Dialogo.deJefe(personajeSeleccionado);</span>
+<span class="nc" id="L446">            tipoDialogo = 1;</span>
+<span class="nc" id="L447">            dialogoMostrado = true;</span>
+<span class="nc" id="L448">            flechas.clear();</span>
+<span class="nc" id="L449">            proyectilesMagicos.clear();</span>
+<span class="nc" id="L450">            ondasEspada.clear();</span>
+<span class="nc" id="L451">            golpeEspecialActivo = false;</span>
+<span class="nc" id="L452">            explosionMagicaActiva = false;</span>
+        }
+        // La barra del jefe se vació: diálogo y cambio de fase
+<span class="nc bnc" id="L455" title="All 6 branches missed.">        if (jefe != null &amp;&amp; jefe.getDialogoPendiente() &gt; 0 &amp;&amp; dialogo == null) {</span>
+<span class="nc" id="L456">            tipoDialogo = jefe.getDialogoPendiente();</span>
+<span class="nc" id="L457">            dialogo = Dialogo.deFase(tipoDialogo, personajeSeleccionado);</span>
+<span class="nc" id="L458">            combate.proyectiles.clear();</span>
+<span class="nc" id="L459">            flechas.clear();</span>
+<span class="nc" id="L460">            proyectilesMagicos.clear();</span>
+<span class="nc" id="L461">            ondasEspada.clear();</span>
+<span class="nc" id="L462">            golpeEspecialActivo = false;</span>
+<span class="nc" id="L463">            explosionMagicaActiva = false;</span>
+        }
+<span class="nc" id="L465">        tiempoAnuncio = Math.max(0f, tiempoAnuncio - delta);</span>
+<span class="nc" id="L466">        aplicarAtaquesCuerpoACuerpo();</span>
+<span class="nc" id="L467">        actualizarProyectilesEnemigos(delta);</span>
+
+<span class="nc" id="L469">        sistemaAdaptativo();</span>
+
+        // Comprobar si perdió las 3 vidas -&gt; ir a Game Over
+<span class="nc bnc" id="L472" title="All 2 branches missed.">        if (!jugador.estaVivo()) {</span>
+<span class="nc" id="L473">            saliendo = true;</span>
+<span class="nc" id="L474">            game.setScreen(new PantallaGameOver(game, personajeSeleccionado, nivelActual));</span>
+<span class="nc" id="L475">            dispose();</span>
+<span class="nc" id="L476">            return;</span>
+        }
+
+        // Detectar colisiones de todos los power-ups
+<span class="nc bnc" id="L480" title="All 2 branches missed.">        for (Item item : items) {</span>
+<span class="nc bnc" id="L481" title="All 4 branches missed.">            if (!item.estaRecogido() &amp;&amp; hayColision(item)) {</span>
+<span class="nc" id="L482">                item.recoger(jugador);</span>
+<span class="nc bnc" id="L483" title="All 2 branches missed.">                if (item.estaRecogido()) {</span>
+<span class="nc" id="L484">                    anunciarItem(item);</span>
+<span class="nc" id="L485">                    Sonido.reproducir(&quot;item&quot;, 0.8f, false);</span>
+                }
+            }
+<span class="nc" id="L488">        }</span>
+
+        // Victoria: el jefe terminó su animación de derrota
+<span class="nc bnc" id="L491" title="All 2 branches missed.">        if (tiempoVictoria &gt;= 0f) {</span>
+<span class="nc" id="L492">            tiempoVictoria += delta;</span>
+<span class="nc bnc" id="L493" title="All 2 branches missed.">            if (tiempoVictoria &gt; 3.5f) {</span>
+<span class="nc" id="L494">                Sonido.detenerMusica();</span>
+<span class="nc" id="L495">                saliendo = true;</span>
+<span class="nc" id="L496">                game.setScreen(new PantallaVictoria(game, personajeSeleccionado,</span>
+<span class="nc" id="L497">                    estadisticas.getEnemigosDerrotados(), estadisticas.getDaniosRecibidos(), tiempoTotal));</span>
+<span class="nc" id="L498">                dispose();</span>
+            }
+        }
+<span class="nc" id="L501">    }</span>
+
+    // ------------------------------------------------------------------
+    // Entrada del jugador (ataques y habilidades)
+    // ------------------------------------------------------------------
+    private void procesarAtaques() {
+<span class="nc" id="L507">        boolean clicIzq = Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);</span>
+<span class="nc" id="L508">        boolean clicDer = Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);</span>
+
+        // [Mario] Animación del héroe al atacar y al usar su habilidad especial
+<span class="nc bnc" id="L511" title="All 2 branches missed.">        if (jugador instanceof Heroe heroe) {</span>
+<span class="nc bnc" id="L512" title="All 4 branches missed.">            if (clicIzq &amp;&amp; cooldownGolpe &lt;= 0f) {</span>
+<span class="nc" id="L513">                heroe.animarAtaque();</span>
+            }
+<span class="nc bnc" id="L515" title="All 4 branches missed.">            if (clicDer &amp;&amp; cooldownAtaqueEspecial &lt;= 0f) {</span>
+<span class="nc" id="L516">                heroe.animarEspecial();</span>
+            }
+        }
+
+<span class="nc" id="L520">        boolean derecha = jugador.estaMirandoDerecha();</span>
+<span class="nc bnc" id="L521" title="All 2 branches missed.">        float frenteX = derecha ? jugador.getX() + jugador.getAncho() : jugador.getX();</span>
+<span class="nc" id="L522">        float medioY = jugador.getY() + jugador.getAlto() / 2f;</span>
+
+        // ----- Arquero -----
+<span class="nc bnc" id="L525" title="All 2 branches missed.">        if (personajeSeleccionado == 3) {</span>
+            // Ataque básico con clic izquierdo
+<span class="nc bnc" id="L527" title="All 4 branches missed.">            if (clicIzq &amp;&amp; cooldownGolpe &lt;= 0f) {</span>
+<span class="nc bnc" id="L528" title="All 2 branches missed.">                float flechaX = derecha ? frenteX : jugador.getX() - 30f;</span>
+<span class="nc" id="L529">                flechas.add(new Flecha(flechaX, medioY, derecha, 0f));</span>
+<span class="nc" id="L530">                cooldownGolpe = duracionCooldownGolpe;</span>
+<span class="nc" id="L531">                Sonido.reproducir(&quot;flecha&quot;);</span>
+<span class="nc" id="L532">                System.out.println(&quot;¡El Arquero dispara una flecha!&quot;);</span>
+            }
+            // Disparo triple especial con clic derecho
+<span class="nc bnc" id="L535" title="All 2 branches missed.">            if (clicDer) {</span>
+<span class="nc bnc" id="L536" title="All 2 branches missed.">                if (cooldownAtaqueEspecial &lt;= 0f) {</span>
+<span class="nc" id="L537">                    cooldownAtaqueEspecial = duracionCooldownAtaqueEspecial;</span>
+<span class="nc bnc" id="L538" title="All 2 branches missed.">                    float flechaX = derecha ? frenteX : jugador.getX() - 30f;</span>
+<span class="nc" id="L539">                    flechas.add(new Flecha(flechaX, medioY, derecha, 150f));</span>
+<span class="nc" id="L540">                    flechas.add(new Flecha(flechaX, medioY, derecha, 0f));</span>
+<span class="nc" id="L541">                    flechas.add(new Flecha(flechaX, medioY, derecha, -150f));</span>
+<span class="nc" id="L542">                    efectos.chispas(frenteX, medioY, 10, Color.valueOf(&quot;69f0ae&quot;), 200f);</span>
+<span class="nc" id="L543">                    Sonido.reproducir(&quot;flecha&quot;, 1f, false);</span>
+<span class="nc" id="L544">                    Sonido.reproducir(&quot;carga_magica&quot;, 0.5f, true);</span>
+<span class="nc" id="L545">                    habilidadEspecial.activar(jugador);</span>
+<span class="nc" id="L546">                } else {</span>
+<span class="nc" id="L547">                    System.out.println(&quot;¡No tienes suficiente energía!&quot;);</span>
+                }
+            }
+        }
+
+        // ----- Mago -----
+<span class="nc bnc" id="L553" title="All 2 branches missed.">        if (personajeSeleccionado == 2) {</span>
+            // Explosión mágica con clic derecho
+<span class="nc bnc" id="L555" title="All 4 branches missed.">            if (clicDer &amp;&amp; cooldownAtaqueEspecial &lt;= 0f) {</span>
+<span class="nc" id="L556">                explosionMagicaActiva = true;</span>
+<span class="nc" id="L557">                tiempoExplosionMagica = duracionExplosionMagica;</span>
+<span class="nc" id="L558">                idExplosionMago = ++contadorAtaques;</span>
+<span class="nc" id="L559">                cooldownAtaqueEspecial = duracionCooldownAtaqueEspecial;</span>
+<span class="nc" id="L560">                float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L561">                efectos.chispas(cx, medioY, 40, Color.valueOf(&quot;e040fb&quot;), 420f);</span>
+<span class="nc" id="L562">                efectos.chispas(cx, medioY, 20, Color.valueOf(&quot;b388ff&quot;), 300f);</span>
+<span class="nc" id="L563">                efectos.temblar(5f, 0.2f);</span>
+<span class="nc" id="L564">                Sonido.reproducir(&quot;explosion&quot;);</span>
+<span class="nc" id="L565">                habilidadEspecial.activar(jugador);</span>
+            }
+            // Bola mágica con clic izquierdo
+<span class="nc bnc" id="L568" title="All 4 branches missed.">            if (clicIzq &amp;&amp; cooldownGolpe &lt;= 0f) {</span>
+<span class="nc bnc" id="L569" title="All 2 branches missed.">                float proyectilX = derecha ? frenteX : jugador.getX() - 25f;</span>
+<span class="nc" id="L570">                proyectilesMagicos.add(new ProyectilMagico(proyectilX, medioY, derecha).conAlcance(520f));</span>
+<span class="nc" id="L571">                cooldownGolpe = duracionCooldownGolpe;</span>
+<span class="nc" id="L572">                Sonido.reproducir(&quot;bola_magica&quot;);</span>
+<span class="nc" id="L573">                System.out.println(&quot;¡El Mago lanza una bola mágica!&quot;);</span>
+            }
+        }
+
+        // ----- Guerrero -----
+<span class="nc bnc" id="L578" title="All 2 branches missed.">        if (personajeSeleccionado == 1) {</span>
+            // Onda de espada con clic derecho
+<span class="nc bnc" id="L580" title="All 4 branches missed.">            if (clicDer &amp;&amp; cooldownAtaqueEspecial &lt;= 0f) {</span>
+<span class="nc" id="L581">                cooldownAtaqueEspecial = duracionCooldownAtaqueEspecial;</span>
+<span class="nc bnc" id="L582" title="All 2 branches missed.">                float ondaX = derecha ? frenteX : jugador.getX() - 25f;</span>
+<span class="nc" id="L583">                ondasEspada.add(new ProyectilMagico(ondaX, medioY, derecha).conAlcance(560f));</span>
+<span class="nc" id="L584">                efectos.chispas(frenteX, medioY, 12, DORADO, 220f);</span>
+<span class="nc" id="L585">                Sonido.reproducir(&quot;onda&quot;);</span>
+<span class="nc" id="L586">                habilidadEspecial.activar(jugador);</span>
+            }
+            // Espadazo con clic izquierdo
+<span class="nc bnc" id="L589" title="All 4 branches missed.">            if (clicIzq &amp;&amp; cooldownGolpe &lt;= 0f) {</span>
+<span class="nc" id="L590">                golpeEspecialActivo = true;</span>
+<span class="nc" id="L591">                tiempoGolpeEspecial = duracionGolpeEspecial;</span>
+<span class="nc" id="L592">                idGolpeGuerrero = ++contadorAtaques;</span>
+<span class="nc" id="L593">                cooldownGolpe = duracionCooldownGolpe;</span>
+<span class="nc" id="L594">                Sonido.reproducir(&quot;espadazo&quot;);</span>
+<span class="nc" id="L595">                System.out.println(&quot;¡El Guerrero realiza un espadazo!&quot;);</span>
+            }
+            // Escudo con Q
+<span class="nc bnc" id="L598" title="All 2 branches missed.">            if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {</span>
+<span class="nc bnc" id="L599" title="All 2 branches missed.">                if (cooldownEscudo &lt;= 0f) {</span>
+<span class="nc" id="L600">                    jugador.activarEscudo();</span>
+<span class="nc" id="L601">                    cooldownEscudo = duracionCooldownEscudo;</span>
+<span class="nc" id="L602">                    efectos.chispas(jugador.getX() + jugador.getAncho() / 2f, medioY, 20,</span>
+<span class="nc" id="L603">                        Color.valueOf(&quot;7fb2ff&quot;), 250f);</span>
+<span class="nc" id="L604">                    Sonido.reproducir(&quot;escudo&quot;, 1f, false);</span>
+<span class="nc" id="L605">                    System.out.println(&quot;¡Escudo del Guerrero activado!&quot;);</span>
+                } else {
+<span class="nc" id="L607">                    System.out.println(&quot;Escudo en recarga. Faltan &quot;</span>
+<span class="nc" id="L608">                        + (int) Math.ceil(cooldownEscudo) + &quot; segundos.&quot;);</span>
+                }
+            }
+        }
+
+        // Defensa del Mago y del Arquero con Q
+<span class="nc bnc" id="L614" title="All 8 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.Q)</span>
+                &amp;&amp; (personajeSeleccionado == 2 || personajeSeleccionado == 3)
+                &amp;&amp; cooldownEscudo &lt;= 0f) {
+
+<span class="nc" id="L618">            float origenX = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc bnc" id="L619" title="All 2 branches missed.">            if (personajeSeleccionado == 2) {</span>
+                // Mago: teletransporte instantáneo
+<span class="nc" id="L621">                DashEvasivo teletransporte = new DashEvasivo();</span>
+<span class="nc" id="L622">                float destinoX = teletransporte.calcularDestino(jugador.getX(), jugador.estaMirandoDerecha());</span>
+<span class="nc" id="L623">                efectos.chispas(origenX, medioY, 24, Color.valueOf(&quot;b388ff&quot;), 260f);</span>
+<span class="nc" id="L624">                jugador.desplazarHorizontalmente(destinoX);</span>
+<span class="nc" id="L625">                efectoTeletransporteActivo = true;</span>
+<span class="nc" id="L626">                tiempoEfectoTeletransporte = duracionEfectoTeletransporte;</span>
+<span class="nc" id="L627">                Sonido.reproducir(&quot;teletransporte&quot;);</span>
+<span class="nc" id="L628">                System.out.println(&quot;¡Teletransporte mágico!&quot;);</span>
+<span class="nc" id="L629">            } else {</span>
+                // Arquero: dash fluido
+<span class="nc" id="L631">                jugador.iniciarDash();</span>
+<span class="nc" id="L632">                Sonido.reproducir(&quot;dash&quot;);</span>
+<span class="nc" id="L633">                efectos.polvo(origenX, jugador.getY(), 8, Color.valueOf(&quot;d9e8d0&quot;));</span>
+<span class="nc" id="L634">                System.out.println(&quot;¡Dash evasivo!&quot;);</span>
+            }
+<span class="nc" id="L636">            cooldownEscudo = duracionCooldownEscudo;</span>
+        }
+
+        // PRUEBA: simular un golpe con H
+<span class="nc bnc" id="L640" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.H)) {</span>
+<span class="nc bnc" id="L641" title="All 2 branches missed.">            combate.herirJugador(jugador, jugador.getX() + (jugador.estaMirandoDerecha() ? 60f : -10f), 200f);</span>
+        }
+
+        // Atajos de prueba para saltar de mapa: 1, 2, 3 y 4 (jefe)
+<span class="nc bnc" id="L645" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) cargarNivel(NIVEL_BOSQUE, false);</span>
+<span class="nc bnc" id="L646" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2)) cargarNivel(NIVEL_DESIERTO, false);</span>
+<span class="nc bnc" id="L647" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_3)) cargarNivel(NIVEL_NOCHE, false);</span>
+<span class="nc bnc" id="L648" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_4)) cargarNivel(NIVEL_JEFE, false);</span>
+<span class="nc" id="L649">    }</span>
+
+    private void actualizarTemporizadores(float delta) {
+<span class="nc bnc" id="L652" title="All 2 branches missed.">        if (cooldownAtaqueEspecial &gt; 0f) {</span>
+<span class="nc" id="L653">            cooldownAtaqueEspecial = Math.max(0f, cooldownAtaqueEspecial - delta);</span>
+        }
+<span class="nc bnc" id="L655" title="All 2 branches missed.">        ataqueEspecialDisponible = cooldownAtaqueEspecial &lt;= 0f;</span>
+
+<span class="nc bnc" id="L657" title="All 2 branches missed.">        if (cooldownGolpe &gt; 0f) {</span>
+<span class="nc" id="L658">            cooldownGolpe = Math.max(0f, cooldownGolpe - delta);</span>
+        }
+<span class="nc bnc" id="L660" title="All 2 branches missed.">        if (explosionMagicaActiva) {</span>
+<span class="nc" id="L661">            tiempoExplosionMagica -= delta;</span>
+<span class="nc bnc" id="L662" title="All 2 branches missed.">            if (tiempoExplosionMagica &lt;= 0f) {</span>
+<span class="nc" id="L663">                tiempoExplosionMagica = 0f;</span>
+<span class="nc" id="L664">                explosionMagicaActiva = false;</span>
+            }
+        }
+<span class="nc bnc" id="L667" title="All 2 branches missed.">        if (golpeEspecialActivo) {</span>
+<span class="nc" id="L668">            tiempoGolpeEspecial -= delta;</span>
+<span class="nc bnc" id="L669" title="All 2 branches missed.">            if (tiempoGolpeEspecial &lt;= 0f) {</span>
+<span class="nc" id="L670">                tiempoGolpeEspecial = 0f;</span>
+<span class="nc" id="L671">                golpeEspecialActivo = false;</span>
+            }
+        }
+<span class="nc bnc" id="L674" title="All 2 branches missed.">        if (cooldownEscudo &gt; 0f) {</span>
+<span class="nc" id="L675">            cooldownEscudo = Math.max(0f, cooldownEscudo - delta);</span>
+        }
+<span class="nc bnc" id="L677" title="All 2 branches missed.">        if (efectoTeletransporteActivo) {</span>
+<span class="nc" id="L678">            tiempoEfectoTeletransporte -= delta;</span>
+<span class="nc bnc" id="L679" title="All 2 branches missed.">            if (tiempoEfectoTeletransporte &lt;= 0f) {</span>
+<span class="nc" id="L680">                tiempoEfectoTeletransporte = 0f;</span>
+<span class="nc" id="L681">                efectoTeletransporteActivo = false;</span>
+            }
+        }
+<span class="nc" id="L684">    }</span>
+
+    // ------------------------------------------------------------------
+    // Proyectiles del jugador contra enemigos
+    // ------------------------------------------------------------------
+    private void actualizarProyectilesJugador(float delta) {
+<span class="nc" id="L690">        float w = anchoMundo;</span>
+<span class="nc" id="L691">        float h = Gdx.graphics.getHeight();</span>
+
+        // Flechas del Arquero
+<span class="nc bnc" id="L694" title="All 2 branches missed.">        for (int i = flechas.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L695">            Flecha flecha = flechas.get(i);</span>
+<span class="nc" id="L696">            flecha.actualizar(delta);</span>
+<span class="nc" id="L697">            Enemigo golpeado = primerEnemigoEnRect(flecha.getX(), flecha.getY(), flecha.getAncho(), flecha.getAlto());</span>
+<span class="nc bnc" id="L698" title="All 2 branches missed.">            if (golpeado != null) {</span>
+<span class="nc" id="L699">                golpearEnemigo(golpeado, DANIO_FLECHA, flecha.getX(), -1);</span>
+<span class="nc" id="L700">                flechas.remove(i);</span>
+<span class="nc" id="L701">                continue;</span>
+            }
+<span class="nc bnc" id="L703" title="All 4 branches missed.">            if (flecha.agotada() || fueraDeVista(flecha.getX(), flecha.getAncho())</span>
+<span class="nc bnc" id="L704" title="All 4 branches missed.">                    || flecha.getY() &gt; h || flecha.getY() + flecha.getAlto() &lt; 0) {</span>
+<span class="nc bnc" id="L705" title="All 2 branches missed.">                if (flecha.agotada()) {</span>
+<span class="nc" id="L706">                    efectos.polvo(flecha.getX() + 15f, flecha.getY(), 3, Color.valueOf(&quot;c9a57a&quot;));</span>
+                }
+<span class="nc" id="L708">                flechas.remove(i);</span>
+            }
+        }
+
+        // Ondas de espada del Guerrero
+<span class="nc bnc" id="L713" title="All 2 branches missed.">        for (int i = ondasEspada.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L714">            ProyectilMagico onda = ondasEspada.get(i);</span>
+<span class="nc" id="L715">            onda.actualizar(delta);</span>
+<span class="nc bnc" id="L716" title="All 2 branches missed.">            if (MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L717">                efectos.particula(onda.getX() + 15f, onda.getY() + MathUtils.random(-20f, 40f),</span>
+<span class="nc bnc" id="L718" title="All 2 branches missed.">                    onda.vaHaciaDerecha() ? -60f : 60f, 0f, 0.3f, 4f, DORADO, 0f, true);</span>
+            }
+<span class="nc" id="L720">            Enemigo golpeado = primerEnemigoEnRect(onda.getX(), onda.getY() - 20f, 35f, jugador.getAlto());</span>
+<span class="nc bnc" id="L721" title="All 2 branches missed.">            if (golpeado != null) {</span>
+<span class="nc" id="L722">                golpearEnemigo(golpeado, DANIO_ONDA, onda.getX(), -1);</span>
+<span class="nc" id="L723">                ondasEspada.remove(i);</span>
+<span class="nc" id="L724">                continue;</span>
+            }
+<span class="nc bnc" id="L726" title="All 4 branches missed.">            if (onda.agotado() || fueraDeVista(onda.getX(), onda.getAncho())) {</span>
+<span class="nc bnc" id="L727" title="All 2 branches missed.">                if (onda.agotado()) {</span>
+<span class="nc" id="L728">                    efectos.chispas(onda.getX() + 15f, onda.getY() + 10f, 10, DORADO, 160f);</span>
+                }
+<span class="nc" id="L730">                ondasEspada.remove(i);</span>
+            }
+        }
+
+        // Bolas mágicas del Mago
+<span class="nc bnc" id="L735" title="All 2 branches missed.">        for (int i = proyectilesMagicos.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L736">            ProyectilMagico proyectil = proyectilesMagicos.get(i);</span>
+<span class="nc" id="L737">            proyectil.actualizar(delta);</span>
+<span class="nc bnc" id="L738" title="All 2 branches missed.">            if (MathUtils.randomBoolean(0.7f)) {</span>
+<span class="nc" id="L739">                efectos.particula(proyectil.getX() + 12f, proyectil.getY() + 12f,</span>
+<span class="nc bnc" id="L740" title="All 2 branches missed.">                    proyectil.vaHaciaDerecha() ? -40f : 40f, MathUtils.random(-30f, 30f),</span>
+<span class="nc" id="L741">                    0.35f, 5f, Color.valueOf(&quot;5ff7ff&quot;), 0f, true);</span>
+            }
+<span class="nc" id="L743">            Enemigo golpeado = primerEnemigoEnRect(proyectil.getX(), proyectil.getY(),</span>
+<span class="nc" id="L744">                proyectil.getAncho(), proyectil.getAlto());</span>
+<span class="nc bnc" id="L745" title="All 2 branches missed.">            if (golpeado != null) {</span>
+<span class="nc" id="L746">                golpearEnemigo(golpeado, DANIO_BOLA, proyectil.getX(), -1);</span>
+<span class="nc" id="L747">                efectos.chispas(proyectil.getX() + 12f, proyectil.getY() + 12f, 12, Color.valueOf(&quot;5ff7ff&quot;), 260f);</span>
+<span class="nc" id="L748">                proyectilesMagicos.remove(i);</span>
+<span class="nc" id="L749">                continue;</span>
+            }
+<span class="nc bnc" id="L751" title="All 4 branches missed.">            if (proyectil.agotado() || fueraDeVista(proyectil.getX(), proyectil.getAncho())) {</span>
+<span class="nc bnc" id="L752" title="All 2 branches missed.">                if (proyectil.agotado()) {</span>
+<span class="nc" id="L753">                    efectos.chispas(proyectil.getX() + 12f, proyectil.getY() + 12f, 10, Color.valueOf(&quot;5ff7ff&quot;), 160f);</span>
+                }
+<span class="nc" id="L755">                proyectilesMagicos.remove(i);</span>
+            }
+        }
+<span class="nc" id="L758">    }</span>
+
+    /** Los proyectiles desaparecen al salir de lo que se ve en pantalla. */
+    private boolean fueraDeVista(float x, float ancho) {
+<span class="nc" id="L762">        float vista = Gdx.graphics.getWidth();</span>
+<span class="nc bnc" id="L763" title="All 4 branches missed.">        return x &gt; camX + vista + 20f || x + ancho &lt; camX - 20f;</span>
+    }
+
+    private Enemigo primerEnemigoEnRect(float x, float y, float ancho, float alto) {
+<span class="nc bnc" id="L767" title="All 2 branches missed.">        for (Enemigo e : enemigos) {</span>
+<span class="nc bnc" id="L768" title="All 4 branches missed.">            if (e.puedeSerGolpeado() &amp;&amp; e.tocaRect(x, y, ancho, alto)) {</span>
+<span class="nc" id="L769">                return e;</span>
+            }
+<span class="nc" id="L771">        }</span>
+<span class="nc" id="L772">        return null;</span>
+    }
+
+    private void golpearEnemigo(Enemigo e, int danio, float origenX, int ataqueId) {
+<span class="nc" id="L776">        boolean derrotado = e.recibirGolpe(danio, origenX, ataqueId, efectos);</span>
+<span class="nc bnc" id="L777" title="All 2 branches missed.">        if (derrotado) {</span>
+<span class="nc" id="L778">            estadisticas.registrarEnemigoDerrotado();</span>
+            // A veces el enemigo suelta un ítem de ayuda
+<span class="nc bnc" id="L780" title="All 4 branches missed.">            if (!(e instanceof JefeFinal) &amp;&amp; MathUtils.random() &lt; PROBABILIDAD_DROP) {</span>
+<span class="nc" id="L781">                items.add(Item.aleatorio(e.getX() + e.getAncho() / 2f - 16f, e.getSuelo()));</span>
+<span class="nc" id="L782">                efectos.chispas(e.getX() + e.getAncho() / 2f, e.getSuelo() + 20f, 14, DORADO, 200f);</span>
+            }
+<span class="nc" id="L784">            System.out.println(&quot;Enemigo derrotado. Total: &quot; + estadisticas.getEnemigosDerrotados());</span>
+        }
+<span class="nc" id="L786">    }</span>
+
+    /** Espadazo del Guerrero y explosión del Mago: duran varios cuadros. */
+    private void aplicarAtaquesCuerpoACuerpo() {
+<span class="nc bnc" id="L790" title="All 2 branches missed.">        if (golpeEspecialActivo) {</span>
+<span class="nc bnc" id="L791" title="All 2 branches missed.">            float gx = jugador.estaMirandoDerecha()</span>
+<span class="nc" id="L792">                ? jugador.getX() + jugador.getAncho()</span>
+<span class="nc" id="L793">                : jugador.getX() - alcanceGolpeEspecial;</span>
+<span class="nc" id="L794">            float gy = jugador.getY() + (jugador.getAlto() - alturaGolpeEspecial) / 2f;</span>
+            // Un poco más alto para que también alcance enemigos más grandes
+<span class="nc" id="L796">            float gAlto = alturaGolpeEspecial + 30f;</span>
+<span class="nc bnc" id="L797" title="All 2 branches missed.">            for (Enemigo e : enemigos) {</span>
+<span class="nc bnc" id="L798" title="All 4 branches missed.">                if (e.puedeSerGolpeado() &amp;&amp; e.tocaRect(gx - 10f, gy - 10f, alcanceGolpeEspecial + 10f, gAlto)) {</span>
+<span class="nc" id="L799">                    golpearEnemigo(e, DANIO_ESPADAZO, jugador.getX() + jugador.getAncho() / 2f, idGolpeGuerrero);</span>
+                }
+<span class="nc" id="L801">            }</span>
+            // La espada desvía las bolas mágicas enemigas
+<span class="nc bnc" id="L803" title="All 2 branches missed.">            for (ProyectilEnemigo pe : combate.proyectiles) {</span>
+<span class="nc bnc" id="L804" title="All 4 branches missed.">                if (pe.estaActivo() &amp;&amp; pe.tocaRect(gx, gy - 10f, alcanceGolpeEspecial, gAlto)) {</span>
+<span class="nc" id="L805">                    pe.desactivar();</span>
+<span class="nc" id="L806">                    efectos.chispas(pe.getX(), pe.getY(), 12, DORADO, 260f);</span>
+<span class="nc" id="L807">                    efectos.texto(&quot;¡DESVÍO!&quot;, pe.getX(), pe.getY() + 20f, DORADO, 2f);</span>
+<span class="nc" id="L808">                    Sonido.reproducir(&quot;bloqueo&quot;);</span>
+                }
+<span class="nc" id="L810">            }</span>
+        }
+
+<span class="nc bnc" id="L813" title="All 2 branches missed.">        if (explosionMagicaActiva) {</span>
+<span class="nc" id="L814">            float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L815">            float cy = jugador.getY() + jugador.getAlto() / 2f;</span>
+<span class="nc bnc" id="L816" title="All 2 branches missed.">            for (Enemigo e : enemigos) {</span>
+<span class="nc bnc" id="L817" title="All 4 branches missed.">                if (e.puedeSerGolpeado() &amp;&amp; e.tocaCirculo(cx, cy, radioExplosionMagica)) {</span>
+<span class="nc" id="L818">                    golpearEnemigo(e, DANIO_EXPLOSION, cx, idExplosionMago);</span>
+                }
+<span class="nc" id="L820">            }</span>
+<span class="nc bnc" id="L821" title="All 2 branches missed.">            for (ProyectilEnemigo pe : combate.proyectiles) {</span>
+<span class="nc" id="L822">                float dx = pe.getX() - cx;</span>
+<span class="nc" id="L823">                float dy = pe.getY() - cy;</span>
+<span class="nc bnc" id="L824" title="All 4 branches missed.">                if (pe.getTipo() == ProyectilEnemigo.Tipo.ORBE &amp;&amp; dx * dx + dy * dy &lt; radioExplosionMagica * radioExplosionMagica) {</span>
+<span class="nc" id="L825">                    pe.desactivar();</span>
+<span class="nc" id="L826">                    efectos.chispas(pe.getX(), pe.getY(), 8, Color.valueOf(&quot;e040fb&quot;), 200f);</span>
+                }
+<span class="nc" id="L828">            }</span>
+        }
+<span class="nc" id="L830">    }</span>
+
+    // ------------------------------------------------------------------
+    // Enemigos
+    // ------------------------------------------------------------------
+    private void actualizarEnemigos(float delta) {
+<span class="nc bnc" id="L836" title="All 2 branches missed.">        for (int i = enemigos.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L837">            Enemigo e = enemigos.get(i);</span>
+<span class="nc" id="L838">            e.actualizar(delta, jugador, combate);</span>
+<span class="nc bnc" id="L839" title="All 2 branches missed.">            if (e.debeEliminarse()) {</span>
+<span class="nc" id="L840">                enemigos.remove(i);</span>
+<span class="nc bnc" id="L841" title="All 4 branches missed.">                if (e == jefe &amp;&amp; tiempoVictoria &lt; 0f) {</span>
+<span class="nc" id="L842">                    tiempoVictoria = 0f;</span>
+<span class="nc" id="L843">                    Sonido.detenerMusica();</span>
+<span class="nc" id="L844">                    Sonido.reproducir(&quot;victoria&quot;, 1f, false);</span>
+                }
+            }
+        }
+<span class="nc" id="L848">    }</span>
+
+    private void actualizarProyectilesEnemigos(float delta) {
+<span class="nc bnc" id="L851" title="All 2 branches missed.">        for (int i = combate.proyectiles.size() - 1; i &gt;= 0; i--) {</span>
+<span class="nc" id="L852">            ProyectilEnemigo pe = combate.proyectiles.get(i);</span>
+<span class="nc bnc" id="L853" title="All 2 branches missed.">            if (pe.estaActivo()) {</span>
+<span class="nc" id="L854">                pe.actualizar(delta, combate);</span>
+            }
+<span class="nc bnc" id="L856" title="All 4 branches missed.">            if (pe.estaActivo() &amp;&amp; pe.tocaA(jugador)) {</span>
+<span class="nc bnc" id="L857" title="All 2 branches missed.">                if (combate.herirJugador(jugador, pe.getX(), 300f)</span>
+<span class="nc bnc" id="L858" title="All 2 branches missed.">                        || pe.getTipo() != ProyectilEnemigo.Tipo.ONDA) {</span>
+<span class="nc bnc" id="L859" title="All 2 branches missed.">                    if (pe.getTipo() != ProyectilEnemigo.Tipo.ONDA) {</span>
+<span class="nc" id="L860">                        efectos.chispas(pe.getX(), pe.getY(), 10, Color.WHITE, 200f);</span>
+<span class="nc" id="L861">                        pe.desactivar();</span>
+                    }
+                }
+            }
+<span class="nc bnc" id="L865" title="All 2 branches missed.">            if (!pe.estaActivo()) {</span>
+<span class="nc" id="L866">                combate.proyectiles.remove(i);</span>
+            }
+        }
+<span class="nc" id="L869">    }</span>
+
+    private int enemigosVivos() {
+<span class="nc" id="L872">        int n = 0;</span>
+<span class="nc bnc" id="L873" title="All 2 branches missed.">        for (Enemigo e : enemigos) {</span>
+<span class="nc bnc" id="L874" title="All 2 branches missed.">            if (!e.estaMuriendo()) {</span>
+<span class="nc" id="L875">                n++;</span>
+            }
+<span class="nc" id="L877">        }</span>
+<span class="nc" id="L878">        return n;</span>
+    }
+
+    private void caerAlFoso() {
+<span class="nc" id="L882">        int vidasAntes = jugador.getVidas();</span>
+<span class="nc" id="L883">        jugador.tiempoInvulnerable = 0f;        // la caída siempre duele (salvo el escudo)</span>
+<span class="nc" id="L884">        jugador.recibirDanio();</span>
+<span class="nc" id="L885">        jugador.colocarEn(puntoSeguroX, escenario.getAlturaPiso() + 1f);</span>
+<span class="nc" id="L886">        float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L887">        efectos.chispas(cx, jugador.getY() + 30f, 24, Color.WHITE, 260f);</span>
+<span class="nc" id="L888">        efectos.temblar(6f, 0.25f);</span>
+<span class="nc bnc" id="L889" title="All 2 branches missed.">        if (jugador.getVidas() &lt; vidasAntes) {</span>
+<span class="nc" id="L890">            efectos.texto(&quot;-1&quot;, cx, jugador.getY() + jugador.getAlto() + 30f, Color.valueOf(&quot;ff4d4d&quot;), 4f);</span>
+<span class="nc" id="L891">            efectos.destellar(Color.valueOf(&quot;ff4d4d&quot;), 0.35f);</span>
+<span class="nc" id="L892">            Sonido.reproducir(&quot;herido&quot;, 0.9f, false);</span>
+        } else {
+<span class="nc" id="L894">            Sonido.reproducir(&quot;bloqueo&quot;);</span>
+        }
+<span class="nc" id="L896">        Sonido.reproducir(&quot;portal&quot;, 0.6f, true);</span>
+<span class="nc" id="L897">    }</span>
+
+    private boolean comprobarBordeDerecho() {
+<span class="nc bnc" id="L900" title="All 2 branches missed.">        if (escenario.esArenaJefe()) {</span>
+<span class="nc" id="L901">            return false;   // en la arena del jefe no hay salida</span>
+        }
+<span class="nc" id="L903">        boolean empujandoDerecha = Gdx.input.isKeyPressed(Input.Keys.D);</span>
+<span class="nc bnc" id="L904" title="All 4 branches missed.">        if (jugador.getX() + jugador.getAncho() &gt;= anchoMundo - 1f &amp;&amp; empujandoDerecha) {</span>
+<span class="nc" id="L905">            cargarNivel(nivelActual + 1, true);</span>
+<span class="nc" id="L906">            return true;</span>
+        }
+<span class="nc" id="L908">        return false;</span>
+    }
+
+    private void efectosDeMovimiento(boolean estabaEnSuelo) {
+<span class="nc" id="L912">        float pies = jugador.getY();</span>
+<span class="nc" id="L913">        float centro = jugador.getX() + jugador.getAncho() / 2f;</span>
+        // Polvo al aterrizar
+<span class="nc bnc" id="L915" title="All 4 branches missed.">        if (!estabaEnSuelo &amp;&amp; jugador.estaEnSuelo()) {</span>
+<span class="nc" id="L916">            efectos.polvo(centro, pies, 6, Color.valueOf(&quot;e8e0d0&quot;));</span>
+        }
+        // Estela de las botas de velocidad
+<span class="nc bnc" id="L919" title="All 4 branches missed.">        boolean moviendose = Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.D);</span>
+<span class="nc bnc" id="L920" title="All 6 branches missed.">        if (jugador.tieneBotasActivas() &amp;&amp; moviendose &amp;&amp; MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L921">            efectos.particula(centro, pies + MathUtils.random(4f, 40f), 0f, 0f, 0.35f, 5f, DORADO, 0f, true);</span>
+        }
+        // Plumas al estar con doble salto en el aire
+<span class="nc bnc" id="L924" title="All 6 branches missed.">        if (jugador.tieneDobleSaltoActivo() &amp;&amp; !jugador.estaEnSuelo() &amp;&amp; MathUtils.randomBoolean(0.3f)) {</span>
+<span class="nc" id="L925">            efectos.particula(centro + MathUtils.random(-12f, 12f), pies, MathUtils.random(-20f, 20f), -40f,</span>
+<span class="nc" id="L926">                0.6f, 4f, Color.valueOf(&quot;e7c6ff&quot;), 0f, false);</span>
+        }
+<span class="nc" id="L928">    }</span>
+
+    private void anunciarItem(Item item) {
+        String texto;
+        Color color;
+<span class="nc bnc" id="L933" title="All 2 branches missed.">        if (item instanceof PocionStamina) {</span>
+<span class="nc" id="L934">            texto = &quot;+ENERGÍA&quot;;</span>
+<span class="nc" id="L935">            color = Color.valueOf(&quot;5fe3ff&quot;);</span>
+<span class="nc bnc" id="L936" title="All 2 branches missed.">        } else if (item instanceof BotasVelocidad) {</span>
+<span class="nc" id="L937">            texto = &quot;¡VELOCIDAD!&quot;;</span>
+<span class="nc" id="L938">            color = DORADO;</span>
+<span class="nc bnc" id="L939" title="All 2 branches missed.">        } else if (item instanceof PlumaDobleSalto) {</span>
+<span class="nc" id="L940">            texto = &quot;¡DOBLE SALTO!&quot;;</span>
+<span class="nc" id="L941">            color = Color.valueOf(&quot;d38cff&quot;);</span>
+<span class="nc bnc" id="L942" title="All 2 branches missed.">        } else if (item instanceof EscudoProtector) {</span>
+<span class="nc" id="L943">            texto = &quot;¡ESCUDO!&quot;;</span>
+<span class="nc" id="L944">            color = Color.valueOf(&quot;7fb2ff&quot;);</span>
+        } else {
+<span class="nc" id="L946">            texto = &quot;+1 VIDA&quot;;</span>
+<span class="nc" id="L947">            color = Color.valueOf(&quot;ff6b7a&quot;);</span>
+        }
+<span class="nc" id="L949">        float cx = item.getX() + item.getAncho() / 2f;</span>
+<span class="nc" id="L950">        efectos.texto(texto, cx, item.getY() + 70f, color, 3f);</span>
+<span class="nc" id="L951">        efectos.chispas(cx, item.getY() + 25f, 18, color, 220f);</span>
+<span class="nc" id="L952">    }</span>
+
+    // ------------------------------------------------------------------
+    // Sistema adaptativo (sin cambios de lógica)
+    // ------------------------------------------------------------------
+    private void sistemaAdaptativo() {
+        // Detectar si el jugador ha derrotado nuevos enemigos
+<span class="nc" id="L959">        boolean enemigosNuevos =</span>
+<span class="nc bnc" id="L960" title="All 2 branches missed.">                estadisticas.getEnemigosDerrotados() &gt; enemigosDerrotadosAnteriores;</span>
+
+<span class="nc" id="L962">        int vidasActuales = jugador.getVidas();</span>
+
+<span class="nc bnc" id="L964" title="All 2 branches missed.">        if (vidasAnteriores == -1) {</span>
+            // Primera lectura: guardar las vidas iniciales
+<span class="nc" id="L966">            vidasAnteriores = vidasActuales;</span>
+<span class="nc bnc" id="L967" title="All 4 branches missed.">        } else if (vidasActuales &lt; vidasAnteriores || enemigosNuevos) {</span>
+
+<span class="nc" id="L969">            int vidasPerdidas = Math.max(0, vidasAnteriores - vidasActuales);</span>
+
+<span class="nc bnc" id="L971" title="All 2 branches missed.">            for (int i = 0; i &lt; vidasPerdidas; i++) {</span>
+<span class="nc" id="L972">                estadisticas.registrarDanio();</span>
+            }
+
+<span class="nc" id="L975">            System.out.println(&quot;Daños recibidos: &quot; + estadisticas.getDaniosRecibidos());</span>
+
+            // Evaluar el rendimiento del jugador
+<span class="nc" id="L978">            String rendimiento = evaluador.evaluar(estadisticas);</span>
+
+            // Detectar si cambió el nivel de rendimiento
+<span class="nc bnc" id="L981" title="All 2 branches missed.">            boolean rendimientoCambio = !rendimiento.equals(ultimoRendimiento);</span>
+
+            // Recordar el rendimiento actual
+<span class="nc" id="L984">            ultimoRendimiento = rendimiento;</span>
+
+<span class="nc" id="L986">            System.out.println(&quot;Rendimiento del jugador: &quot; + rendimiento);</span>
+
+            // Seleccionar la estrategia mediante Java Reflection
+<span class="nc" id="L989">            EstrategiaAdaptativa estrategia = selectorEstrategia.seleccionar(rendimiento);</span>
+
+<span class="nc" id="L991">            System.out.println(&quot;Multiplicador de velocidad antes de aplicar estrategia: &quot;</span>
+<span class="nc" id="L992">                + jugador.getMultiplicadorVelocidad());</span>
+
+            // Restaurar la velocidad si el jugador ya no es EXPERTO
+<span class="nc bnc" id="L995" title="All 2 branches missed.">            if (!&quot;EXPERTO&quot;.equals(rendimiento)) {</span>
+<span class="nc" id="L996">                jugador.setMultiplicadorVelocidad(1.0f);</span>
+            }
+
+            // Evitar repetir la ayuda automática
+<span class="nc bnc" id="L1000" title="All 2 branches missed.">            if (&quot;NECESITA_AYUDA&quot;.equals(rendimiento)) {</span>
+<span class="nc bnc" id="L1001" title="All 2 branches missed.">                if (!ayudaAutomaticaUtilizada) {</span>
+<span class="nc" id="L1002">                    estrategia.aplicar(jugador);</span>
+<span class="nc" id="L1003">                    ayudaAutomaticaUtilizada = true;</span>
+<span class="nc" id="L1004">                    efectos.texto(&quot;¡AYUDA: ESCUDO!&quot;, jugador.getX() + jugador.getAncho() / 2f,</span>
+<span class="nc" id="L1005">                        jugador.getY() + jugador.getAlto() + 60f, Color.valueOf(&quot;7fb2ff&quot;), 2f);</span>
+                }
+            } else {
+<span class="nc" id="L1008">                estrategia.aplicar(jugador);</span>
+            }
+
+<span class="nc" id="L1011">            System.out.println(&quot;Estrategia seleccionada: &quot; + estrategia.getNombre());</span>
+<span class="nc" id="L1012">            System.out.println(&quot;Multiplicador de velocidad después de aplicar estrategia: &quot;</span>
+<span class="nc" id="L1013">                + jugador.getMultiplicadorVelocidad());</span>
+
+            // Registrar solamente cuando cambie el rendimiento
+<span class="nc bnc" id="L1016" title="All 2 branches missed.">            if (rendimientoCambio) {</span>
+                String motivo;
+<span class="nc bnc" id="L1018" title="All 4 branches missed.">                if (enemigosNuevos &amp;&amp; vidasActuales &gt;= vidasAnteriores) {</span>
+<span class="nc" id="L1019">                    motivo = &quot;El jugador ha derrotado &quot;</span>
+<span class="nc" id="L1020">                            + estadisticas.getEnemigosDerrotados()</span>
+                            + &quot; enemigos durante la partida&quot;;
+                } else {
+<span class="nc" id="L1023">                    motivo = &quot;El jugador ha recibido &quot;</span>
+<span class="nc" id="L1024">                            + estadisticas.getDaniosRecibidos()</span>
+                            + &quot; daños durante la partida&quot;;
+                }
+
+<span class="nc" id="L1028">                registroDecisiones.registrar(rendimiento, estrategia.getNombre(), motivo);</span>
+
+                // Guardar las decisiones automáticamente en JSON
+<span class="nc" id="L1031">                registroDecisiones.guardarEnArchivo();</span>
+
+                // Guardar también la decisión en SQLite mediante JDBC
+<span class="nc" id="L1034">                ConexionBD.guardarDecision(rendimiento, estrategia.getNombre(), motivo);</span>
+            }
+        }
+
+        // Actualizar las vidas guardadas
+<span class="nc" id="L1039">        vidasAnteriores = vidasActuales;</span>
+
+        // Actualizar el contador de enemigos derrotados
+<span class="nc" id="L1042">        enemigosDerrotadosAnteriores = estadisticas.getEnemigosDerrotados();</span>
+<span class="nc" id="L1043">    }</span>
+
+    // ------------------------------------------------------------------
+    // Dibujo
+    // ------------------------------------------------------------------
+    private void dibujarTodo() {
+<span class="nc" id="L1049">        float w = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L1050">        float h = Gdx.graphics.getHeight();</span>
+
+<span class="nc" id="L1052">        Color cielo = escenario.getColorCielo();</span>
+<span class="nc" id="L1053">        Gdx.gl.glClearColor(cielo.r, cielo.g, cielo.b, 1f);</span>
+<span class="nc" id="L1054">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L1055">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L1056">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+
+        // Cámara del mundo con temblor
+<span class="nc" id="L1059">        camara.position.set(camX + w / 2f + efectos.getTemblorX(), h / 2f + efectos.getTemblorY(), 0f);</span>
+<span class="nc" id="L1060">        camara.update();</span>
+<span class="nc" id="L1061">        shapeRenderer.setProjectionMatrix(camara.combined);</span>
+<span class="nc" id="L1062">        batch.setProjectionMatrix(camara.combined);</span>
+
+        // 1) Escenario
+<span class="nc" id="L1065">        iniciarFormas();</span>
+<span class="nc" id="L1066">        escenario.dibujar(shapeRenderer, w, h, camX, anchoMundo);</span>
+<span class="nc" id="L1067">        dibujarIndicadorSalida(shapeRenderer, anchoMundo);</span>
+<span class="nc" id="L1068">        shapeRenderer.end();</span>
+
+        // 2) Ítems
+<span class="nc" id="L1071">        batch.begin();</span>
+<span class="nc bnc" id="L1072" title="All 2 branches missed.">        for (Item item : items) {</span>
+<span class="nc" id="L1073">            item.render(batch);</span>
+<span class="nc" id="L1074">        }</span>
+<span class="nc" id="L1075">        batch.end();</span>
+
+        // 3) Enemigos y sus proyectiles
+<span class="nc" id="L1078">        iniciarFormas();</span>
+<span class="nc bnc" id="L1079" title="All 2 branches missed.">        for (Enemigo e : enemigos) {</span>
+<span class="nc" id="L1080">            e.dibujar(shapeRenderer);</span>
+<span class="nc" id="L1081">        }</span>
+<span class="nc" id="L1082">        shapeRenderer.end();</span>
+
+        // 4) Jugador
+<span class="nc" id="L1085">        batch.begin();</span>
+<span class="nc" id="L1086">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L1087">        jugador.render(batch);</span>
+<span class="nc" id="L1088">        batch.end();</span>
+
+        // 5) Ataques del jugador, proyectiles enemigos, partículas y ambiente
+<span class="nc" id="L1091">        iniciarFormas();</span>
+<span class="nc" id="L1092">        dibujarEscudoJugador(shapeRenderer);</span>
+<span class="nc" id="L1093">        dibujarAtaquesJugador(shapeRenderer);</span>
+<span class="nc bnc" id="L1094" title="All 2 branches missed.">        for (ProyectilEnemigo pe : combate.proyectiles) {</span>
+<span class="nc" id="L1095">            pe.dibujar(shapeRenderer);</span>
+<span class="nc" id="L1096">        }</span>
+<span class="nc" id="L1097">        efectos.dibujarParticulas(shapeRenderer);</span>
+<span class="nc" id="L1098">        escenario.dibujarCapaAmbiente(shapeRenderer, w, h, camX);</span>
+<span class="nc" id="L1099">        shapeRenderer.end();</span>
+
+<span class="nc" id="L1101">        batch.begin();</span>
+<span class="nc" id="L1102">        efectos.dibujarTextos(batch);</span>
+<span class="nc" id="L1103">        batch.end();</span>
+<span class="nc" id="L1104">        dibujarFraseJefe();</span>
+
+        // 6) Interfaz (sin temblor)
+<span class="nc" id="L1107">        matrizHud.setToOrtho2D(0, 0, w, h);</span>
+<span class="nc" id="L1108">        shapeRenderer.setProjectionMatrix(matrizHud);</span>
+<span class="nc" id="L1109">        batch.setProjectionMatrix(matrizHud);</span>
+<span class="nc" id="L1110">        dibujarHud(w, h);</span>
+<span class="nc" id="L1111">        dibujarSuperposiciones(w, h);</span>
+<span class="nc" id="L1112">    }</span>
+
+    /**
+     * SpriteBatch.end() apaga la transparencia, así que hay que volver a
+     * activarla antes de cada tanda de formas.
+     */
+    private void iniciarFormas() {
+<span class="nc" id="L1119">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L1120">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L1121">        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);</span>
+<span class="nc" id="L1122">    }</span>
+
+    /** Burbuja azul alrededor del jugador mientras tiene el escudo. */
+    private void dibujarEscudoJugador(ShapeRenderer sr) {
+<span class="nc bnc" id="L1126" title="All 2 branches missed.">        if (!jugador.tieneEscudoActivo()) {</span>
+<span class="nc" id="L1127">            return;</span>
+        }
+<span class="nc" id="L1129">        float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L1130">        float cy = jugador.getY() + jugador.getAlto() / 2f;</span>
+<span class="nc" id="L1131">        float r = jugador.getAlto() * 0.72f + MathUtils.sin(reloj * 4f) * 2f;</span>
+<span class="nc" id="L1132">        sr.setColor(0.45f, 0.65f, 1f, 0.12f);</span>
+<span class="nc" id="L1133">        sr.circle(cx, cy, r, 32);</span>
+<span class="nc" id="L1134">        anillo(sr, cx, cy, r - 3f, r, 0f, 360f, 0.55f, 0.75f, 1f, 0.6f);</span>
+        // Hexágono que gira
+<span class="nc bnc" id="L1136" title="All 2 branches missed.">        for (int i = 0; i &lt; 6; i++) {</span>
+<span class="nc" id="L1137">            float ang = reloj * 1.5f + i * MathUtils.PI2 / 6f;</span>
+<span class="nc" id="L1138">            sr.setColor(0.8f, 0.9f, 1f, 0.7f);</span>
+<span class="nc" id="L1139">            sr.rect(cx + MathUtils.cos(ang) * r - 2f, cy + MathUtils.sin(ang) * r - 2f, 4f, 4f);</span>
+        }
+<span class="nc" id="L1141">    }</span>
+
+    private void dibujarAtaquesJugador(ShapeRenderer sr) {
+        // Espadazo del Guerrero: arco brillante
+<span class="nc bnc" id="L1145" title="All 2 branches missed.">        if (golpeEspecialActivo) {</span>
+<span class="nc" id="L1146">            float k = 1f - tiempoGolpeEspecial / duracionGolpeEspecial;</span>
+<span class="nc" id="L1147">            boolean der = jugador.estaMirandoDerecha();</span>
+<span class="nc" id="L1148">            float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L1149">            float cy = jugador.getY() + jugador.getAlto() * 0.5f;</span>
+<span class="nc" id="L1150">            float desde = 80f;</span>
+<span class="nc" id="L1151">            float hasta = MathUtils.lerp(80f, -70f, Math.min(1f, k * 1.4f));</span>
+<span class="nc bnc" id="L1152" title="All 2 branches missed.">            float a0 = der ? hasta : 180f - desde;</span>
+<span class="nc bnc" id="L1153" title="All 2 branches missed.">            float a1 = der ? desde : 180f - hasta;</span>
+<span class="nc" id="L1154">            float alpha = 1f - k * 0.6f;</span>
+<span class="nc" id="L1155">            anillo(sr, cx, cy, 40f, 40f + alcanceGolpeEspecial, a0, a1, 1f, 0.95f, 0.7f, 0.35f * alpha);</span>
+<span class="nc" id="L1156">            anillo(sr, cx, cy, 70f, 40f + alcanceGolpeEspecial, a0, a1, 1f, 1f, 1f, 0.75f * alpha);</span>
+<span class="nc" id="L1157">            anillo(sr, cx, cy, 104f, 40f + alcanceGolpeEspecial + 4f, a0, a1, 1f, 0.85f, 0.3f, 0.9f * alpha);</span>
+        }
+
+        // Ondas de espada: media luna dorada
+<span class="nc bnc" id="L1161" title="All 2 branches missed.">        for (ProyectilMagico onda : ondasEspada) {</span>
+<span class="nc" id="L1162">            boolean der = onda.vaHaciaDerecha();</span>
+<span class="nc bnc" id="L1163" title="All 2 branches missed.">            float cx = onda.getX() + (der ? -10f : 45f);</span>
+<span class="nc" id="L1164">            float cy = onda.getY() + jugador.getAlto() / 2f - 20f;</span>
+<span class="nc bnc" id="L1165" title="All 2 branches missed.">            float a0 = der ? -70f : 110f;</span>
+<span class="nc bnc" id="L1166" title="All 2 branches missed.">            float a1 = der ? 70f : 250f;</span>
+<span class="nc" id="L1167">            anillo(sr, cx, cy, 22f, 48f, a0, a1, 1f, 0.8f, 0.2f, 0.25f);</span>
+<span class="nc" id="L1168">            anillo(sr, cx, cy, 30f, 44f, a0, a1, 1f, 0.85f, 0.3f, 0.85f);</span>
+<span class="nc" id="L1169">            anillo(sr, cx, cy, 36f, 42f, a0, a1, 1f, 1f, 0.9f, 1f);</span>
+<span class="nc" id="L1170">        }</span>
+
+        // Flechas: astil, punta y plumas, giradas según su dirección
+<span class="nc bnc" id="L1173" title="All 2 branches missed.">        for (Flecha f : flechas) {</span>
+<span class="nc" id="L1174">            float ang = MathUtils.atan2(f.getVelocidadY(), f.getVelocidadX()) * MathUtils.radiansToDegrees;</span>
+<span class="nc" id="L1175">            float cx = f.getX() + f.getAncho() / 2f;</span>
+<span class="nc" id="L1176">            float cy = f.getY() + f.getAlto() / 2f;</span>
+<span class="nc" id="L1177">            float cos = MathUtils.cosDeg(ang);</span>
+<span class="nc" id="L1178">            float sin = MathUtils.sinDeg(ang);</span>
+<span class="nc" id="L1179">            sr.setColor(Color.valueOf(&quot;8b5a2b&quot;));</span>
+<span class="nc" id="L1180">            sr.rect(cx - 15f, cy - 1.5f, 15f, 1.5f, 30f, 3f, 1f, 1f, ang);</span>
+<span class="nc" id="L1181">            float px = cx + cos * 15f;</span>
+<span class="nc" id="L1182">            float py = cy + sin * 15f;</span>
+<span class="nc" id="L1183">            sr.setColor(Color.valueOf(&quot;d9dde6&quot;));</span>
+<span class="nc" id="L1184">            sr.triangle(px + cos * 9f, py + sin * 9f, px - sin * 5f, py + cos * 5f, px + sin * 5f, py - cos * 5f);</span>
+<span class="nc" id="L1185">            float bx = cx - cos * 15f;</span>
+<span class="nc" id="L1186">            float by = cy - sin * 15f;</span>
+<span class="nc" id="L1187">            sr.setColor(Color.valueOf(&quot;69f0ae&quot;));</span>
+<span class="nc" id="L1188">            sr.triangle(bx, by, bx - cos * 7f - sin * 5f, by - sin * 7f + cos * 5f, bx + cos * 4f, by + sin * 4f);</span>
+<span class="nc" id="L1189">            sr.triangle(bx, by, bx - cos * 7f + sin * 5f, by - sin * 7f - cos * 5f, bx + cos * 4f, by + sin * 4f);</span>
+<span class="nc" id="L1190">        }</span>
+
+        // Bolas mágicas del Mago
+<span class="nc bnc" id="L1193" title="All 2 branches missed.">        for (ProyectilMagico p : proyectilesMagicos) {</span>
+<span class="nc" id="L1194">            float cx = p.getX() + p.getAncho() / 2f;</span>
+<span class="nc" id="L1195">            float cy = p.getY() + p.getAlto() / 2f;</span>
+<span class="nc" id="L1196">            float pul = 1f + 0.15f * MathUtils.sin(reloj * 25f);</span>
+<span class="nc" id="L1197">            sr.setColor(0.37f, 0.97f, 1f, 0.2f);</span>
+<span class="nc" id="L1198">            sr.circle(cx, cy, 22f * pul, 20);</span>
+<span class="nc" id="L1199">            sr.setColor(0.37f, 0.97f, 1f, 0.5f);</span>
+<span class="nc" id="L1200">            sr.circle(cx, cy, 14f * pul, 18);</span>
+<span class="nc" id="L1201">            sr.setColor(0.6f, 1f, 1f, 1f);</span>
+<span class="nc" id="L1202">            sr.circle(cx, cy, 9f, 14);</span>
+<span class="nc" id="L1203">            sr.setColor(1f, 1f, 1f, 1f);</span>
+<span class="nc" id="L1204">            sr.circle(cx - 2f, cy + 2f, 4f, 10);</span>
+<span class="nc" id="L1205">        }</span>
+
+        // Explosión mágica: anillo que se expande
+<span class="nc bnc" id="L1208" title="All 2 branches missed.">        if (explosionMagicaActiva) {</span>
+<span class="nc" id="L1209">            float k = 1f - tiempoExplosionMagica / duracionExplosionMagica;</span>
+<span class="nc" id="L1210">            float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L1211">            float cy = jugador.getY() + jugador.getAlto() / 2f;</span>
+<span class="nc" id="L1212">            float r = MathUtils.lerp(25f, radioExplosionMagica, (float) Math.sqrt(k));</span>
+<span class="nc" id="L1213">            sr.setColor(0.88f, 0.25f, 0.98f, 0.25f * (1f - k));</span>
+<span class="nc" id="L1214">            sr.circle(cx, cy, r, 40);</span>
+<span class="nc" id="L1215">            anillo(sr, cx, cy, r - 14f, r, 0f, 360f, 0.88f, 0.25f, 0.98f, 0.9f * (1f - k));</span>
+<span class="nc" id="L1216">            anillo(sr, cx, cy, r * 0.6f - 6f, r * 0.6f, 0f, 360f, 1f, 0.85f, 1f, 0.8f * (1f - k));</span>
+        }
+
+        // Teletransporte del Mago: dos anillos y partículas
+<span class="nc bnc" id="L1220" title="All 4 branches missed.">        if (efectoTeletransporteActivo &amp;&amp; personajeSeleccionado == 2) {</span>
+<span class="nc" id="L1221">            float cx = jugador.getX() + jugador.getAncho() / 2f;</span>
+<span class="nc" id="L1222">            float cy = jugador.getY() + jugador.getAlto() / 2f;</span>
+<span class="nc" id="L1223">            float progreso = tiempoEfectoTeletransporte / duracionEfectoTeletransporte;</span>
+<span class="nc" id="L1224">            float radio = 85f * progreso;</span>
+<span class="nc" id="L1225">            anillo(sr, cx, cy, radio - 4f, radio, 0f, 360f, 0.6f, 0.3f, 0.9f, 0.9f);</span>
+<span class="nc" id="L1226">            anillo(sr, cx, cy, radio * 0.65f - 4f, radio * 0.65f, 0f, 360f, 0.3f, 0.95f, 1f, 0.9f);</span>
+<span class="nc" id="L1227">            sr.setColor(Color.YELLOW);</span>
+<span class="nc bnc" id="L1228" title="All 2 branches missed.">            for (int i = 0; i &lt; 8; i++) {</span>
+<span class="nc" id="L1229">                float ang = i * 45f;</span>
+<span class="nc" id="L1230">                sr.rect(cx + MathUtils.cosDeg(ang) * radio - 3f, cy + MathUtils.sinDeg(ang) * radio - 3f, 6f, 6f);</span>
+            }
+        }
+<span class="nc" id="L1233">    }</span>
+
+    /** Sector de anillo (arco con grosor) entre los ángulos a0 y a1 (grados). */
+    private void anillo(ShapeRenderer sr, float cx, float cy, float rIn, float rOut,
+                        float a0, float a1, float r, float g, float b, float a) {
+<span class="nc bnc" id="L1238" title="All 2 branches missed.">        if (rIn &lt; 0f) {</span>
+<span class="nc" id="L1239">            rIn = 0f;</span>
+        }
+<span class="nc" id="L1241">        int pasos = Math.max(8, (int) (Math.abs(a1 - a0) / 8f));</span>
+<span class="nc" id="L1242">        sr.setColor(r, g, b, a);</span>
+<span class="nc bnc" id="L1243" title="All 2 branches missed.">        for (int i = 0; i &lt; pasos; i++) {</span>
+<span class="nc" id="L1244">            float t0 = a0 + (a1 - a0) * i / pasos;</span>
+<span class="nc" id="L1245">            float t1 = a0 + (a1 - a0) * (i + 1) / pasos;</span>
+<span class="nc" id="L1246">            float c0 = MathUtils.cosDeg(t0), s0 = MathUtils.sinDeg(t0);</span>
+<span class="nc" id="L1247">            float c1 = MathUtils.cosDeg(t1), s1 = MathUtils.sinDeg(t1);</span>
+<span class="nc" id="L1248">            sr.triangle(cx + c0 * rIn, cy + s0 * rIn, cx + c0 * rOut, cy + s0 * rOut, cx + c1 * rOut, cy + s1 * rOut);</span>
+<span class="nc" id="L1249">            sr.triangle(cx + c0 * rIn, cy + s0 * rIn, cx + c1 * rOut, cy + s1 * rOut, cx + c1 * rIn, cy + s1 * rIn);</span>
+        }
+<span class="nc" id="L1251">    }</span>
+
+    /** Flechas en el borde derecho que invitan a pasar al siguiente mapa. */
+    private void dibujarIndicadorSalida(ShapeRenderer sr, float w) {
+<span class="nc bnc" id="L1255" title="All 2 branches missed.">        if (escenario.esArenaJefe()) {</span>
+<span class="nc" id="L1256">            return;</span>
+        }
+<span class="nc" id="L1258">        float base = escenario.getAlturaPiso() + 40f;</span>
+<span class="nc bnc" id="L1259" title="All 2 branches missed.">        boolean despejado = enemigosVivos() == 0;</span>
+<span class="nc bnc" id="L1260" title="All 2 branches missed.">        boolean haciaJefe = nivelActual == NIVEL_NOCHE;</span>
+<span class="nc bnc" id="L1261" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1262">            float fase = (reloj * 2f + i * 0.33f) % 1f;</span>
+<span class="nc bnc" id="L1263" title="All 2 branches missed.">            float alpha = (despejado ? 0.9f : 0.5f) * (1f - Math.abs(fase - 0.5f) * 2f);</span>
+<span class="nc" id="L1264">            float x = w - 70f + i * 18f;</span>
+<span class="nc" id="L1265">            shapeRenderer.setColor(0.05f, 0.03f, 0.08f, alpha * 0.8f);</span>
+<span class="nc" id="L1266">            sr.triangle(x - 3f, base - 5f, x - 3f, base + 41f, x + 19f, base + 18f);</span>
+<span class="nc bnc" id="L1267" title="All 2 branches missed.">            if (haciaJefe) {</span>
+<span class="nc" id="L1268">                sr.setColor(1f, 0.3f, 0.3f, alpha);</span>
+            } else {
+<span class="nc" id="L1270">                sr.setColor(1f, 0.95f, 0.6f, alpha);</span>
+            }
+<span class="nc" id="L1272">            sr.triangle(x, base, x, base + 36f, x + 14f, base + 18f);</span>
+        }
+<span class="nc" id="L1274">    }</span>
+
+    // ------------------------------------------------------------------
+    // HUD
+    // ------------------------------------------------------------------
+    private void dibujarHud(float w, float h) {
+        // Viñeta suave en los bordes
+<span class="nc" id="L1281">        batch.begin();</span>
+<span class="nc bnc" id="L1282" title="All 4 branches missed.">        batch.setColor(1f, 1f, 1f, escenario.esArenaJefe() || nivelActual == NIVEL_NOCHE ? 0.9f : 0.5f);</span>
+<span class="nc" id="L1283">        batch.draw(Recursos.vineta(), 0, 0, w, h);</span>
+<span class="nc bnc" id="L1284" title="All 4 branches missed.">        if (jefe != null &amp;&amp; jefe.getFase() == 3) {</span>
+            // Fase final: los bordes de la pantalla laten en violeta
+<span class="nc" id="L1286">            float pulso = 0.5f + 0.5f * MathUtils.sin(reloj * 3f);</span>
+<span class="nc" id="L1287">            batch.setColor(0.69f, 0.3f, 1f, 0.35f + 0.35f * pulso);</span>
+<span class="nc" id="L1288">            batch.draw(Recursos.vineta(), 0, 0, w, h);</span>
+        }
+<span class="nc" id="L1290">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L1291">        batch.end();</span>
+<span class="nc bnc" id="L1292" title="All 2 branches missed.">        if (dialogo != null) {</span>
+<span class="nc" id="L1293">            return;     // durante la conversación no se muestra la interfaz</span>
+        }
+
+<span class="nc" id="L1296">        float panelX = 16f;</span>
+<span class="nc" id="L1297">        float panelY = h - 16f - 118f;</span>
+<span class="nc" id="L1298">        float panelW = 360f;</span>
+<span class="nc" id="L1299">        float panelH = 118f;</span>
+
+        // ---- Formas ----
+<span class="nc" id="L1302">        iniciarFormas();</span>
+<span class="nc" id="L1303">        Recursos.panel(shapeRenderer, panelX, panelY, panelW, panelH, 4f, PANEL, PANEL_BORDE);</span>
+        // Marco del retrato
+<span class="nc" id="L1305">        Recursos.panel(shapeRenderer, panelX + 12f, panelY + 12f, 94f, 94f, 4f,</span>
+            new Color(0.18f, 0.16f, 0.26f, 1f), new Color(0.05f, 0.04f, 0.08f, 1f));
+
+        // Barra de energía
+<span class="nc" id="L1309">        float porcentajeStamina = jugador.getStamina() / jugador.getStaminaMaxima();</span>
+<span class="nc bnc" id="L1310" title="All 2 branches missed.">        Color colorStamina = porcentajeStamina &gt;= 0.5f ? Color.valueOf(&quot;4cd964&quot;)</span>
+<span class="nc bnc" id="L1311" title="All 2 branches missed.">            : porcentajeStamina &gt;= 0.25f ? Color.valueOf(&quot;ffcc00&quot;) : Color.valueOf(&quot;ff3b30&quot;);</span>
+<span class="nc" id="L1312">        Recursos.barra(shapeRenderer, panelX + 124f, panelY + 18f, 218f, 14f, porcentajeStamina,</span>
+            new Color(0.15f, 0.12f, 0.2f, 1f), colorStamina);
+
+        // Habilidades (abajo a la izquierda)
+<span class="nc" id="L1316">        float slot = 64f;</span>
+<span class="nc" id="L1317">        float sx = 20f;</span>
+<span class="nc" id="L1318">        float sy = 20f;</span>
+<span class="nc" id="L1319">        float[] progreso = {</span>
+            1f - cooldownGolpe / duracionCooldownGolpe,
+            1f - cooldownAtaqueEspecial / duracionCooldownAtaqueEspecial,
+            1f - cooldownEscudo / duracionCooldownEscudo
+        };
+<span class="nc bnc" id="L1324" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1325">            float x = sx + i * (slot + 12f);</span>
+<span class="nc bnc" id="L1326" title="All 2 branches missed.">            boolean listo = progreso[i] &gt;= 1f;</span>
+<span class="nc" id="L1327">            Recursos.panel(shapeRenderer, x, sy, slot, slot, 4f, PANEL,</span>
+<span class="nc bnc" id="L1328" title="All 2 branches missed.">                listo ? PANEL_BORDE : new Color(0.4f, 0.38f, 0.5f, 0.9f));</span>
+<span class="nc" id="L1329">            dibujarIconoHabilidad(shapeRenderer, i, x + slot / 2f, sy + slot / 2f + 4f, listo);</span>
+<span class="nc bnc" id="L1330" title="All 2 branches missed.">            if (!listo) {</span>
+<span class="nc" id="L1331">                shapeRenderer.setColor(0f, 0f, 0f, 0.6f);</span>
+<span class="nc" id="L1332">                float alto = (slot - 8f) * (1f - progreso[i]);</span>
+<span class="nc" id="L1333">                shapeRenderer.rect(x + 4f, sy + 4f + (slot - 8f) - alto, slot - 8f, alto);</span>
+            }
+        }
+
+        // Ranuras de power-ups activos
+<span class="nc" id="L1338">        float px = panelX;</span>
+<span class="nc" id="L1339">        float py = panelY - 52f;</span>
+<span class="nc bnc" id="L1340" title="All 2 branches missed.">        if (jugador.tieneBotasActivas()) {</span>
+<span class="nc" id="L1341">            dibujarRanuraPowerUp(px, py, jugador.getTiempoBotasRestante() / 5f, DORADO);</span>
+<span class="nc" id="L1342">            px += 54f;</span>
+        }
+<span class="nc bnc" id="L1344" title="All 2 branches missed.">        if (jugador.tieneDobleSaltoActivo()) {</span>
+<span class="nc" id="L1345">            dibujarRanuraPowerUp(px, py, jugador.getTiempoDobleSaltoRestante() / 10f, Color.valueOf(&quot;d38cff&quot;));</span>
+<span class="nc" id="L1346">            px += 54f;</span>
+        }
+<span class="nc bnc" id="L1348" title="All 2 branches missed.">        if (jugador.tieneEscudoActivo()) {</span>
+<span class="nc" id="L1349">            dibujarRanuraPowerUp(px, py, 1f, Color.valueOf(&quot;7fb2ff&quot;));</span>
+        }
+
+        // Panel del mapa (arriba a la derecha)
+<span class="nc" id="L1353">        float mapaW = 260f;</span>
+<span class="nc" id="L1354">        float mapaH = 96f;</span>
+<span class="nc" id="L1355">        Recursos.panel(shapeRenderer, w - mapaW - 16f, h - 16f - mapaH, mapaW, mapaH, 4f, PANEL, PANEL_BORDE);</span>
+        // Progreso del recorrido: 4 puntos
+<span class="nc bnc" id="L1357" title="All 2 branches missed.">        for (int i = 0; i &lt; 4; i++) {</span>
+<span class="nc" id="L1358">            float cx = w - mapaW - 16f + 40f + i * 60f;</span>
+<span class="nc" id="L1359">            float cy = h - 16f - 50f;</span>
+<span class="nc bnc" id="L1360" title="All 2 branches missed.">            if (i &lt; 3) {</span>
+<span class="nc bnc" id="L1361" title="All 2 branches missed.">                shapeRenderer.setColor(i &lt; nivelActual ? DORADO : new Color(0.35f, 0.32f, 0.45f, 1f));</span>
+<span class="nc" id="L1362">                shapeRenderer.rect(cx, cy - 2f, 60f, 4f);</span>
+            }
+<span class="nc bnc" id="L1364" title="All 4 branches missed.">            Color c = i &lt; nivelActual ? DORADO : i == nivelActual ? Color.WHITE : new Color(0.35f, 0.32f, 0.45f, 1f);</span>
+<span class="nc bnc" id="L1365" title="All 2 branches missed.">            if (i == 3) {</span>
+<span class="nc bnc" id="L1366" title="All 2 branches missed.">                c = i == nivelActual ? Color.valueOf(&quot;ff4d6d&quot;) : new Color(0.5f, 0.15f, 0.2f, 1f);</span>
+            }
+<span class="nc" id="L1368">            shapeRenderer.setColor(0f, 0f, 0f, 1f);</span>
+<span class="nc" id="L1369">            shapeRenderer.rect(cx - 9f, cy - 9f, 18f, 18f);</span>
+<span class="nc" id="L1370">            shapeRenderer.setColor(c);</span>
+<span class="nc" id="L1371">            shapeRenderer.rect(cx - 6f, cy - 6f, 12f, 12f);</span>
+        }
+
+        // Marcador del jugador entre el mapa actual y el siguiente
+<span class="nc bnc" id="L1375" title="All 2 branches missed.">        if (!escenario.esArenaJefe()) {</span>
+<span class="nc" id="L1376">            float progresoMapa = MathUtils.clamp((jugador.getX() + jugador.getAncho() / 2f) / anchoMundo, 0f, 1f);</span>
+<span class="nc" id="L1377">            float mx = w - mapaW - 16f + 40f + nivelActual * 60f + progresoMapa * 60f;</span>
+<span class="nc" id="L1378">            float my = h - 16f - 50f + 12f;</span>
+<span class="nc" id="L1379">            shapeRenderer.setColor(Color.WHITE);</span>
+<span class="nc" id="L1380">            shapeRenderer.triangle(mx - 6f, my + 8f, mx + 6f, my + 8f, mx, my);</span>
+        }
+
+        // Barra del jefe
+<span class="nc bnc" id="L1384" title="All 6 branches missed.">        if (jefe != null &amp;&amp; enemigos.contains(jefe) &amp;&amp; !jefe.estaEntrando()) {</span>
+<span class="nc" id="L1385">            float bw = Math.min(700f, w * 0.5f);</span>
+<span class="nc" id="L1386">            float bx = (w - bw) / 2f;</span>
+<span class="nc" id="L1387">            float by = 40f;</span>
+<span class="nc" id="L1388">            Color colorVida = colorFase(jefe.getFase());</span>
+<span class="nc" id="L1389">            Recursos.panel(shapeRenderer, bx - 16f, by - 14f, bw + 32f, 70f, 4f, PANEL,</span>
+<span class="nc bnc" id="L1390" title="All 2 branches missed.">                jefe.getFase() == 1 ? PANEL_BORDE : colorVida);</span>
+<span class="nc bnc" id="L1391" title="All 2 branches missed.">            if (jefe.rellenando()) {</span>
+<span class="nc" id="L1392">                float brillo = 0.5f + 0.5f * MathUtils.sin(reloj * 20f);</span>
+<span class="nc" id="L1393">                shapeRenderer.setColor(colorVida.r, colorVida.g, colorVida.b, 0.35f * brillo);</span>
+<span class="nc" id="L1394">                shapeRenderer.rect(bx - 10f, by - 8f, bw + 20f, 34f);</span>
+            }
+<span class="nc" id="L1396">            Recursos.barra(shapeRenderer, bx, by, bw, 18f, jefe.getVida() / (float) jefe.getVidaMaxima(),</span>
+                new Color(0.2f, 0.05f, 0.08f, 1f), colorVida);
+            // Tres rombos: fases completadas y la actual
+<span class="nc bnc" id="L1399" title="All 2 branches missed.">            for (int f = 1; f &lt;= 3; f++) {</span>
+<span class="nc" id="L1400">                float rx = bx + bw - 3 * 22f + (f - 1) * 22f + 8f;</span>
+<span class="nc" id="L1401">                float ry = by + 34f;</span>
+<span class="nc" id="L1402">                shapeRenderer.setColor(0f, 0f, 0f, 1f);</span>
+<span class="nc" id="L1403">                shapeRenderer.rect(rx - 7f, ry - 7f, 14f, 14f);</span>
+<span class="nc bnc" id="L1404" title="All 2 branches missed.">                shapeRenderer.setColor(f &lt; jefe.getFase() ? new Color(0.3f, 0.3f, 0.35f, 1f)</span>
+<span class="nc bnc" id="L1405" title="All 2 branches missed.">                    : f == jefe.getFase() ? colorFase(f) : new Color(0.55f, 0.5f, 0.6f, 1f));</span>
+<span class="nc" id="L1406">                shapeRenderer.rect(rx - 4f, ry - 4f, 8f, 8f);</span>
+            }
+        }
+<span class="nc" id="L1409">        shapeRenderer.end();</span>
+
+        // ---- Texturas y texto ----
+<span class="nc" id="L1412">        batch.begin();</span>
+        // Retrato
+<span class="nc" id="L1414">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L1415">        batch.draw(jugador.getTexturaSelector(), panelX + 18f, panelY + 18f, 82f, 82f);</span>
+
+<span class="nc bnc" id="L1417" title="All 2 branches missed.">        String nombre = jugador instanceof Heroe heroe ? heroe.getNombreClase().toUpperCase() : &quot;HÉROE&quot;;</span>
+<span class="nc" id="L1418">        Recursos.texto(batch, nombre, panelX + 124f, panelY + panelH - 12f, 3f, DORADO);</span>
+
+        // Corazones
+<span class="nc" id="L1421">        float corazon = 30f;</span>
+<span class="nc bnc" id="L1422" title="All 2 branches missed.">        for (int i = 0; i &lt; jugador.getVidasMaximas(); i++) {</span>
+<span class="nc bnc" id="L1423" title="All 4 branches missed.">            float latido = (i == jugador.getVidas() - 1 &amp;&amp; jugador.getVidas() == 1)</span>
+<span class="nc" id="L1424">                ? 1f + 0.12f * MathUtils.sin(reloj * 10f) : 1f;</span>
+<span class="nc bnc" id="L1425" title="All 2 branches missed.">            if (i &lt; jugador.getVidas()) {</span>
+<span class="nc" id="L1426">                batch.setColor(Color.WHITE);</span>
+            } else {
+<span class="nc" id="L1428">                batch.setColor(0.25f, 0.22f, 0.3f, 0.8f);</span>
+            }
+<span class="nc" id="L1430">            float t = corazon * latido;</span>
+<span class="nc" id="L1431">            batch.draw(Recursos.iconoCorazon(), panelX + 124f + i * 38f - (t - corazon) / 2f,</span>
+                panelY + 44f - (t - corazon) / 2f, t, t * 0.78f);
+        }
+<span class="nc" id="L1434">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L1435">        Recursos.texto(batch, &quot;ENERGÍA&quot;, panelX + 124f, panelY + 44f, 1f, GRIS);</span>
+
+        // Íconos de power-ups activos
+<span class="nc" id="L1438">        px = panelX;</span>
+<span class="nc bnc" id="L1439" title="All 2 branches missed.">        if (jugador.tieneBotasActivas()) {</span>
+<span class="nc" id="L1440">            batch.draw(Recursos.iconoBotas(), px + 7f, py + 11f, 32f, 32f);</span>
+<span class="nc" id="L1441">            px += 54f;</span>
+        }
+<span class="nc bnc" id="L1443" title="All 2 branches missed.">        if (jugador.tieneDobleSaltoActivo()) {</span>
+<span class="nc" id="L1444">            batch.draw(Recursos.iconoPluma(), px + 7f, py + 11f, 32f, 32f);</span>
+<span class="nc" id="L1445">            px += 54f;</span>
+        }
+<span class="nc bnc" id="L1447" title="All 2 branches missed.">        if (jugador.tieneEscudoActivo()) {</span>
+<span class="nc" id="L1448">            batch.draw(Recursos.iconoEscudo(), px + 7f, py + 11f, 32f, 32f);</span>
+        }
+
+        // Teclas de las habilidades
+<span class="nc" id="L1452">        String[] teclas = {&quot;CLIC IZQ&quot;, &quot;CLIC DER&quot;, &quot;Q&quot;};</span>
+<span class="nc" id="L1453">        float[] restante = {cooldownGolpe, cooldownAtaqueEspecial, cooldownEscudo};</span>
+<span class="nc bnc" id="L1454" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1455">            float x = sx + i * (slot + 12f);</span>
+<span class="nc" id="L1456">            Recursos.textoCentrado(batch, teclas[i], x + slot / 2f, sy + 16f, 1f, Color.WHITE);</span>
+<span class="nc bnc" id="L1457" title="All 4 branches missed.">            if (restante[i] &gt; 0.05f &amp;&amp; i == 2) {</span>
+<span class="nc" id="L1458">                Recursos.textoCentrado(batch, String.valueOf((int) Math.ceil(restante[i])),</span>
+                    x + slot / 2f, sy + slot / 2f + 16f, 3f, Color.WHITE);
+            }
+        }
+
+        // Nombre del mapa y enemigos restantes
+<span class="nc bnc" id="L1464" title="All 2 branches missed.">        String titulo = escenario.esArenaJefe() ? escenario.getSubtitulo()</span>
+<span class="nc" id="L1465">            : escenario.getSubtitulo() + &quot; - &quot; + NOMBRES_NIVEL[nivelActual];</span>
+<span class="nc" id="L1466">        Recursos.textoCentrado(batch, titulo, w - mapaW / 2f - 16f, h - 28f, 2f, Color.WHITE);</span>
+<span class="nc bnc" id="L1467" title="All 2 branches missed.">        if (!escenario.esArenaJefe()) {</span>
+<span class="nc" id="L1468">            int vivos = enemigosVivos();</span>
+<span class="nc bnc" id="L1469" title="All 2 branches missed.">            String cuenta = vivos == 0 ? &quot;ZONA DESPEJADA&quot; : &quot;ENEMIGOS: &quot; + vivos + &quot;/&quot; + enemigosEnNivel;</span>
+<span class="nc" id="L1470">            Recursos.textoCentrado(batch, cuenta, w - mapaW / 2f - 16f, h - 16f - mapaH + 26f, 2f,</span>
+<span class="nc bnc" id="L1471" title="All 2 branches missed.">                vivos == 0 ? Color.valueOf(&quot;7dff6a&quot;) : GRIS);</span>
+<span class="nc" id="L1472">        } else {</span>
+<span class="nc" id="L1473">            Recursos.textoCentrado(batch, &quot;¡SIN SALIDA!&quot;, w - mapaW / 2f - 16f, h - 16f - mapaH + 26f, 2f,</span>
+<span class="nc" id="L1474">                Color.valueOf(&quot;ff6b7a&quot;));</span>
+        }
+
+        // Texto del indicador de salida
+<span class="nc bnc" id="L1478" title="All 2 branches missed.">        boolean finalVisible = camX + w &gt;= anchoMundo - 4f;</span>
+<span class="nc bnc" id="L1479" title="All 4 branches missed.">        if (!escenario.esArenaJefe() &amp;&amp; finalVisible) {</span>
+<span class="nc bnc" id="L1480" title="All 2 branches missed.">            String salida = nivelActual == NIVEL_NOCHE ? &quot;JEFE&quot; : &quot;SIGUIENTE&quot;;</span>
+<span class="nc" id="L1481">            Recursos.textoDerecha(batch, salida, anchoMundo - camX - 14f, escenario.getAlturaPiso() + 112f, 2f,</span>
+<span class="nc bnc" id="L1482" title="All 2 branches missed.">                nivelActual == NIVEL_NOCHE ? Color.valueOf(&quot;ff6b7a&quot;) : Color.valueOf(&quot;fff3b0&quot;));</span>
+        }
+
+        // Nombre del jefe
+<span class="nc bnc" id="L1486" title="All 6 branches missed.">        if (jefe != null &amp;&amp; enemigos.contains(jefe) &amp;&amp; !jefe.estaEntrando()) {</span>
+<span class="nc" id="L1487">            String fase = &quot;  -  FASE &quot; + jefe.getFase();</span>
+<span class="nc" id="L1488">            Recursos.textoCentrado(batch, jefe.getNombre() + fase, w / 2f, 40f + 46f, 2f,</span>
+<span class="nc bnc" id="L1489" title="All 2 branches missed.">                jefe.getFase() == 1 ? DORADO : colorFase(jefe.getFase()));</span>
+        }
+
+<span class="nc" id="L1492">        batch.end();</span>
+<span class="nc" id="L1493">    }</span>
+
+    // ------------------------------------------------------------------
+    // Tutorial: distinto para cada héroe
+    // ------------------------------------------------------------------
+<span class="nc" id="L1498">    private static final String[][][] TUTORIAL = {</span>
+        {   // 1 - Guerrero
+            {&quot;CLIC IZQ&quot;, &quot;ESPADAZO&quot;, &quot;GOLPE FUERTE CUERPO A CUERPO (2 DE DAÑO). DESVÍA LAS BOLAS MÁGICAS.&quot;},
+            {&quot;CLIC DER&quot;, &quot;ONDA DE ESPADA&quot;, &quot;MEDIA LUNA QUE AVANZA Y HACE 2 DE DAÑO. RECARGA 2 SEG.&quot;},
+            {&quot;Q&quot;, &quot;ESCUDO&quot;, &quot;BLOQUEA EL SIGUIENTE GOLPE, INCLUSO UNA CAÍDA. RECARGA 10 SEG.&quot;},
+            {&quot;CONSEJO&quot;, &quot;&quot;, &quot;ACÉRCATE SIN MIEDO: ESPERA A QUE EL ENEMIGO LEVANTE EL ARMA Y GOLPEA PRIMERO.&quot;}
+        },
+        {   // 2 - Mago
+            {&quot;CLIC IZQ&quot;, &quot;BOLA MÁGICA&quot;, &quot;DISPARO A DISTANCIA EN LÍNEA RECTA (1 DE DAÑO).&quot;},
+            {&quot;CLIC DER&quot;, &quot;EXPLOSIÓN&quot;, &quot;DAÑA TODO A TU ALREDEDOR (3 DE DAÑO) Y BORRA LAS BOLAS ENEMIGAS.&quot;},
+            {&quot;Q&quot;, &quot;TELETRANSPORTE&quot;, &quot;APARECES 120 PX ADELANTE. SIRVE PARA ESCAPAR Y CRUZAR HUECOS.&quot;},
+            {&quot;CONSEJO&quot;, &quot;&quot;, &quot;MANTÉN LA DISTANCIA. SI TE RODEAN, EXPLOTA Y TELETRANSPÓRTATE.&quot;}
+        },
+        {   // 3 - Arquero
+            {&quot;CLIC IZQ&quot;, &quot;FLECHA&quot;, &quot;DISPARO RÁPIDO DE LARGO ALCANCE (1 DE DAÑO).&quot;},
+            {&quot;CLIC DER&quot;, &quot;DISPARO TRIPLE&quot;, &quot;TRES FLECHAS EN ABANICO: IDEAL CONTRA ENEMIGOS EN PLATAFORMAS.&quot;},
+            {&quot;Q&quot;, &quot;DASH EVASIVO&quot;, &quot;IMPULSO VELOZ HACIA DONDE MIRAS PARA ESQUIVAR ATAQUES.&quot;},
+            {&quot;CONSEJO&quot;, &quot;&quot;, &quot;DISPARA DESDE LEJOS Y USA EL DASH CUANDO UN ENEMIGO SE TE ACERQUE.&quot;}
+        }
+    };
+
+<span class="nc" id="L1519">    private static final String[][] CONTROLES = {</span>
+        {&quot;A / D&quot;, &quot;MOVER&quot;}, {&quot;ESPACIO&quot;, &quot;SALTAR&quot;}, {&quot;SHIFT&quot;, &quot;CORRER&quot;},
+        {&quot;ESC&quot;, &quot;PAUSA&quot;}, {&quot;N&quot;, &quot;SONIDO&quot;}, {&quot;TAB&quot;, &quot;VER AYUDA&quot;},
+        {&quot;P&quot;, &quot;PANTALLA COMPLETA&quot;}
+    };
+
+    /** Panel de ayuda del héroe elegido: al empezar (hay que cerrarlo) o manteniendo TAB. */
+    private void dibujarTutorial(float w, float h) {
+<span class="nc" id="L1527">        boolean tab = Gdx.input.isKeyPressed(Input.Keys.TAB);</span>
+<span class="nc bnc" id="L1528" title="All 4 branches missed.">        if (!tutorialAbierto &amp;&amp; !tab) {</span>
+<span class="nc" id="L1529">            return;</span>
+        }
+<span class="nc" id="L1531">        int heroe = MathUtils.clamp(personajeSeleccionado, 1, 3) - 1;</span>
+<span class="nc bnc" id="L1532" title="All 4 branches missed.">        Color colorHeroe = heroe == 0 ? DORADO : heroe == 1 ? Color.valueOf(&quot;b388ff&quot;) : Color.valueOf(&quot;69f0ae&quot;);</span>
+<span class="nc bnc" id="L1533" title="All 2 branches missed.">        String nombre = jugador instanceof Heroe hh ? hh.getNombreClase().toUpperCase() : &quot;HÉROE&quot;;</span>
+
+<span class="nc" id="L1535">        float pw = Math.min(980f, w - 60f);</span>
+<span class="nc" id="L1536">        float ph = 556f;</span>
+<span class="nc" id="L1537">        float px = (w - pw) / 2f;</span>
+<span class="nc" id="L1538">        float py = (h - ph) / 2f;</span>
+
+<span class="nc" id="L1540">        iniciarFormas();</span>
+<span class="nc" id="L1541">        shapeRenderer.setColor(0f, 0f, 0f, 0.55f);</span>
+<span class="nc" id="L1542">        shapeRenderer.rect(0, 0, w, h);</span>
+<span class="nc" id="L1543">        Recursos.panel(shapeRenderer, px, py, pw, ph, 5f, new Color(0.06f, 0.05f, 0.11f, 0.96f), colorHeroe);</span>
+        // Retrato
+<span class="nc" id="L1545">        Recursos.panel(shapeRenderer, px + 26f, py + ph - 154f, 120f, 120f, 4f,</span>
+            new Color(0.18f, 0.16f, 0.26f, 1f), new Color(0.05f, 0.04f, 0.08f, 1f));
+        // Filas de habilidades con su ícono
+<span class="nc bnc" id="L1548" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1549">            float fy = py + ph - 210f - i * 78f;</span>
+<span class="nc" id="L1550">            Recursos.panel(shapeRenderer, px + 26f, fy - 6f, 64f, 64f, 4f, PANEL, colorHeroe);</span>
+<span class="nc" id="L1551">            dibujarIconoHabilidad(shapeRenderer, i, px + 58f, fy + 30f, true);</span>
+        }
+        // Separador
+<span class="nc" id="L1554">        shapeRenderer.setColor(colorHeroe.r, colorHeroe.g, colorHeroe.b, 0.5f);</span>
+<span class="nc" id="L1555">        shapeRenderer.rect(px + 26f, py + 96f, pw - 52f, 3f);</span>
+<span class="nc" id="L1556">        shapeRenderer.end();</span>
+
+<span class="nc" id="L1558">        batch.begin();</span>
+<span class="nc" id="L1559">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L1560">        batch.draw(jugador.getTexturaSelector(), px + 32f, py + ph - 148f, 108f, 108f);</span>
+<span class="nc" id="L1561">        Recursos.texto(batch, &quot;CÓMO JUGAR CON EL&quot;, px + 170f, py + ph - 40f, 2f, GRIS);</span>
+<span class="nc" id="L1562">        Recursos.texto(batch, nombre, px + 170f, py + ph - 70f, 6f, colorHeroe);</span>
+
+<span class="nc" id="L1564">        String[][] filas = TUTORIAL[heroe];</span>
+<span class="nc bnc" id="L1565" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1566">            float fy = py + ph - 210f - i * 78f;</span>
+<span class="nc" id="L1567">            Recursos.texto(batch, filas[i][0], px + 110f, fy + 52f, 2f, DORADO);</span>
+<span class="nc" id="L1568">            Recursos.texto(batch, filas[i][1], px + 250f, fy + 52f, 3f, Color.WHITE);</span>
+<span class="nc" id="L1569">            Recursos.texto(batch, filas[i][2], px + 110f, fy + 18f, 2f, GRIS);</span>
+        }
+<span class="nc" id="L1571">        Recursos.texto(batch, filas[3][0] + &quot;:&quot;, px + 30f, py + 132f, 2f, colorHeroe);</span>
+<span class="nc" id="L1572">        Recursos.texto(batch, filas[3][2], px + 150f, py + 132f, 2f, Color.WHITE);</span>
+
+<span class="nc" id="L1574">        float colW = (pw - 60f) / 3f;</span>
+<span class="nc bnc" id="L1575" title="All 2 branches missed.">        for (int i = 0; i &lt; CONTROLES.length; i++) {</span>
+<span class="nc" id="L1576">            float cx = px + 30f + (i % 3) * colW;</span>
+<span class="nc" id="L1577">            float cy = py + 76f - (i / 3) * 28f;</span>
+<span class="nc" id="L1578">            Recursos.texto(batch, CONTROLES[i][0], cx, cy, 2f, DORADO);</span>
+<span class="nc" id="L1579">            Recursos.texto(batch, CONTROLES[i][1], cx + 120f, cy, 2f, Color.WHITE);</span>
+        }
+<span class="nc bnc" id="L1581" title="All 2 branches missed.">        if (tutorialAbierto) {</span>
+<span class="nc" id="L1582">            float parpadeo = 0.5f + 0.5f * MathUtils.sin(reloj * 4f);</span>
+<span class="nc" id="L1583">            Recursos.textoCentrado(batch, &quot;ENTER O CLIC PARA EMPEZAR&quot;, w / 2f, py - 18f, 3f,</span>
+                new Color(1f, 1f, 1f, 0.5f + 0.5f * parpadeo));
+        }
+<span class="nc" id="L1586">        batch.end();</span>
+<span class="nc" id="L1587">    }</span>
+
+    private void dibujarRanuraPowerUp(float x, float y, float porcentaje, Color color) {
+<span class="nc" id="L1590">        Recursos.panel(shapeRenderer, x, y, 46f, 46f, 3f, PANEL, color);</span>
+<span class="nc" id="L1591">        shapeRenderer.setColor(color);</span>
+<span class="nc" id="L1592">        shapeRenderer.rect(x + 5f, y + 4f, 36f * Math.max(0f, Math.min(1f, porcentaje)), 4f);</span>
+<span class="nc" id="L1593">    }</span>
+
+    /** Íconos dibujados con formas para cada habilidad de cada héroe. */
+    private void dibujarIconoHabilidad(ShapeRenderer sr, int ranura, float cx, float cy, boolean listo) {
+<span class="nc bnc" id="L1597" title="All 2 branches missed.">        float a = listo ? 1f : 0.6f;</span>
+<span class="nc bnc" id="L1598" title="All 2 branches missed.">        if (personajeSeleccionado == 1) {</span>
+<span class="nc bnc" id="L1599" title="All 2 branches missed.">            if (ranura == 0) {                // espada</span>
+<span class="nc" id="L1600">                sr.setColor(0.85f, 0.88f, 0.95f, a);</span>
+<span class="nc" id="L1601">                sr.rect(cx - 2.5f, cy - 6f, 2.5f, 6f, 5f, 26f, 1f, 1f, -45f);</span>
+<span class="nc" id="L1602">                sr.setColor(1f, 0.83f, 0.3f, a);</span>
+<span class="nc" id="L1603">                sr.rect(cx - 7f, cy - 6f, 7f, 1.5f, 14f, 3f, 1f, 1f, -45f);</span>
+<span class="nc bnc" id="L1604" title="All 2 branches missed.">            } else if (ranura == 1) {         // onda</span>
+<span class="nc" id="L1605">                anillo(sr, cx - 8f, cy, 10f, 18f, -70f, 70f, 1f, 0.85f, 0.3f, a);</span>
+            } else {                          // escudo
+<span class="nc" id="L1607">                sr.setColor(0.35f, 0.55f, 1f, a);</span>
+<span class="nc" id="L1608">                sr.rect(cx - 11f, cy - 4f, 22f, 16f);</span>
+<span class="nc" id="L1609">                sr.triangle(cx - 11f, cy - 4f, cx + 11f, cy - 4f, cx, cy - 16f);</span>
+<span class="nc" id="L1610">                sr.setColor(1f, 0.83f, 0.3f, a);</span>
+<span class="nc" id="L1611">                sr.rect(cx - 2f, cy - 8f, 4f, 16f);</span>
+            }
+<span class="nc bnc" id="L1613" title="All 2 branches missed.">        } else if (personajeSeleccionado == 2) {</span>
+<span class="nc bnc" id="L1614" title="All 2 branches missed.">            if (ranura == 0) {                // bola</span>
+<span class="nc" id="L1615">                sr.setColor(0.37f, 0.97f, 1f, 0.4f * a);</span>
+<span class="nc" id="L1616">                sr.circle(cx, cy, 14f, 16);</span>
+<span class="nc" id="L1617">                sr.setColor(0.7f, 1f, 1f, a);</span>
+<span class="nc" id="L1618">                sr.circle(cx, cy, 8f, 14);</span>
+<span class="nc bnc" id="L1619" title="All 2 branches missed.">            } else if (ranura == 1) {         // explosión</span>
+<span class="nc bnc" id="L1620" title="All 2 branches missed.">                for (int i = 0; i &lt; 8; i++) {</span>
+<span class="nc" id="L1621">                    float ang = i * 45f;</span>
+<span class="nc" id="L1622">                    sr.setColor(0.88f, 0.25f, 0.98f, a);</span>
+<span class="nc" id="L1623">                    sr.rect(cx - 2f, cy, 2f, 0f, 4f, 16f, 1f, 1f, ang);</span>
+                }
+<span class="nc" id="L1625">                sr.setColor(1f, 0.85f, 1f, a);</span>
+<span class="nc" id="L1626">                sr.circle(cx, cy, 6f, 12);</span>
+            } else {                          // teletransporte
+<span class="nc" id="L1628">                anillo(sr, cx, cy, 10f, 14f, 0f, 360f, 0.7f, 0.5f, 1f, a);</span>
+<span class="nc" id="L1629">                anillo(sr, cx, cy, 4f, 7f, 0f, 360f, 0.3f, 0.95f, 1f, a);</span>
+            }
+        } else {
+<span class="nc bnc" id="L1632" title="All 4 branches missed.">            if (ranura == 0 || ranura == 1) { // flecha / triple</span>
+<span class="nc bnc" id="L1633" title="All 2 branches missed.">                int n = ranura == 0 ? 1 : 3;</span>
+<span class="nc bnc" id="L1634" title="All 2 branches missed.">                for (int i = 0; i &lt; n; i++) {</span>
+<span class="nc" id="L1635">                    float off = (i - (n - 1) / 2f) * 9f;</span>
+<span class="nc" id="L1636">                    sr.setColor(0.55f, 0.35f, 0.17f, a);</span>
+<span class="nc" id="L1637">                    sr.rect(cx - 13f, cy + off - 1f, 20f, 2.5f);</span>
+<span class="nc" id="L1638">                    sr.setColor(0.85f, 0.87f, 0.9f, a);</span>
+<span class="nc" id="L1639">                    sr.triangle(cx + 7f, cy + off - 4f, cx + 7f, cy + off + 4.5f, cx + 14f, cy + off + 0.5f);</span>
+<span class="nc" id="L1640">                    sr.setColor(0.41f, 0.94f, 0.68f, a);</span>
+<span class="nc" id="L1641">                    sr.rect(cx - 15f, cy + off - 3f, 5f, 6f);</span>
+                }
+<span class="nc" id="L1643">            } else {                          // dash</span>
+<span class="nc" id="L1644">                sr.setColor(0.41f, 0.94f, 0.68f, a);</span>
+<span class="nc bnc" id="L1645" title="All 2 branches missed.">                for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L1646">                    float x = cx - 14f + i * 10f;</span>
+<span class="nc" id="L1647">                    sr.triangle(x, cy - 10f, x, cy + 10f, x + 9f, cy);</span>
+                }
+            }
+        }
+<span class="nc" id="L1651">    }</span>
+
+    // ------------------------------------------------------------------
+    // Superposiciones: cartel de nivel, fundido, pausa, victoria
+    // ------------------------------------------------------------------
+    private void dibujarSuperposiciones(float w, float h) {
+<span class="nc" id="L1657">        iniciarFormas();</span>
+<span class="nc" id="L1658">        efectos.dibujarDestello(shapeRenderer, w, h);</span>
+
+<span class="nc" id="L1660">        float alphaBanner = 0f;</span>
+<span class="nc bnc" id="L1661" title="All 2 branches missed.">        if (tiempoBanner &gt; 0f) {</span>
+<span class="nc bnc" id="L1662" title="All 2 branches missed.">            float total = escenario.esArenaJefe() ? 3.4f : 2.6f;</span>
+<span class="nc" id="L1663">            float t = total - tiempoBanner;</span>
+<span class="nc" id="L1664">            alphaBanner = Math.min(1f, Math.min(t / 0.35f, tiempoBanner / 0.5f));</span>
+<span class="nc" id="L1665">            float franja = 120f * alphaBanner;</span>
+<span class="nc bnc" id="L1666" title="All 2 branches missed.">            Color medio = escenario.esArenaJefe() ? new Color(0.30f, 0.02f, 0.08f, 0.88f * alphaBanner)</span>
+<span class="nc" id="L1667">                                                  : new Color(0.05f, 0.04f, 0.12f, 0.82f * alphaBanner);</span>
+<span class="nc" id="L1668">            Color borde = new Color(medio.r, medio.g, medio.b, 0f);</span>
+<span class="nc" id="L1669">            float yb = h * 0.62f - franja / 2f;</span>
+<span class="nc" id="L1670">            shapeRenderer.rect(0, yb, w / 2f, franja, borde, medio, medio, borde);</span>
+<span class="nc" id="L1671">            shapeRenderer.rect(w / 2f, yb, w / 2f, franja, medio, borde, borde, medio);</span>
+<span class="nc bnc" id="L1672" title="All 2 branches missed.">            Color linea = escenario.esArenaJefe() ? new Color(1f, 0.3f, 0.35f, alphaBanner)</span>
+<span class="nc" id="L1673">                                                  : new Color(1f, 0.85f, 0.4f, alphaBanner);</span>
+<span class="nc" id="L1674">            Color lineaFin = new Color(linea.r, linea.g, linea.b, 0f);</span>
+<span class="nc" id="L1675">            shapeRenderer.rect(0, yb + franja - 4f, w / 2f, 4f, lineaFin, linea, linea, lineaFin);</span>
+<span class="nc" id="L1676">            shapeRenderer.rect(w / 2f, yb + franja - 4f, w / 2f, 4f, linea, lineaFin, lineaFin, linea);</span>
+<span class="nc" id="L1677">            shapeRenderer.rect(0, yb, w / 2f, 4f, lineaFin, linea, linea, lineaFin);</span>
+<span class="nc" id="L1678">            shapeRenderer.rect(w / 2f, yb, w / 2f, 4f, linea, lineaFin, lineaFin, linea);</span>
+        }
+
+<span class="nc bnc" id="L1681" title="All 4 branches missed.">        if (pausado || tiempoVictoria &gt;= 0f) {</span>
+<span class="nc bnc" id="L1682" title="All 2 branches missed.">            float a = pausado ? 0.65f : Math.min(0.6f, tiempoVictoria * 0.4f);</span>
+<span class="nc" id="L1683">            shapeRenderer.setColor(0f, 0f, 0f, a);</span>
+<span class="nc" id="L1684">            shapeRenderer.rect(0, 0, w, h);</span>
+        }
+
+<span class="nc bnc" id="L1687" title="All 2 branches missed.">        if (fundido &gt; 0f) {</span>
+<span class="nc" id="L1688">            shapeRenderer.setColor(0f, 0f, 0f, fundido);</span>
+<span class="nc" id="L1689">            shapeRenderer.rect(0, 0, w, h);</span>
+        }
+<span class="nc" id="L1691">        shapeRenderer.end();</span>
+
+<span class="nc" id="L1693">        batch.begin();</span>
+<span class="nc bnc" id="L1694" title="All 2 branches missed.">        if (alphaBanner &gt; 0f) {</span>
+<span class="nc" id="L1695">            String sub = escenario.getSubtitulo();</span>
+<span class="nc" id="L1696">            String nombre = NOMBRES_NIVEL[nivelActual];</span>
+<span class="nc bnc" id="L1697" title="All 2 branches missed.">            Color c1 = escenario.esArenaJefe() ? new Color(1f, 0.4f, 0.45f, alphaBanner)</span>
+<span class="nc" id="L1698">                                               : new Color(1f, 0.85f, 0.4f, alphaBanner);</span>
+<span class="nc" id="L1699">            Recursos.textoCentrado(batch, sub, w / 2f, h * 0.62f + 44f, 2f, c1);</span>
+<span class="nc" id="L1700">            Recursos.textoCentrado(batch, nombre, w / 2f, h * 0.62f + 18f, 5f, new Color(1f, 1f, 1f, alphaBanner));</span>
+        }
+<span class="nc bnc" id="L1702" title="All 2 branches missed.">        if (pausado) {</span>
+<span class="nc" id="L1703">            Recursos.textoCentrado(batch, &quot;PAUSA&quot;, w / 2f, h * 0.62f, 7f, Color.WHITE);</span>
+<span class="nc" id="L1704">            Recursos.textoCentrado(batch, &quot;ESC  CONTINUAR&quot;, w / 2f, h * 0.62f - 90f, 3f, DORADO);</span>
+<span class="nc" id="L1705">            Recursos.textoCentrado(batch, &quot;M  MENÚ PRINCIPAL&quot;, w / 2f, h * 0.62f - 130f, 3f, GRIS);</span>
+        }
+<span class="nc bnc" id="L1707" title="All 2 branches missed.">        if (tiempoVictoria &gt;= 0f) {</span>
+<span class="nc" id="L1708">            float a = Math.min(1f, tiempoVictoria);</span>
+<span class="nc" id="L1709">            float escala = 8f + Math.max(0f, 1f - tiempoVictoria * 2f) * 4f;</span>
+<span class="nc" id="L1710">            Recursos.textoCentrado(batch, &quot;¡VICTORIA!&quot;, w / 2f, h * 0.6f + 40f, Math.round(escala),</span>
+                new Color(1f, 0.85f, 0.3f, a));
+<span class="nc" id="L1712">            Recursos.textoCentrado(batch, &quot;EL REY SOMBRÍO HA CAÍDO&quot;, w / 2f, h * 0.6f - 50f, 3f,</span>
+                new Color(1f, 1f, 1f, a));
+        }
+<span class="nc" id="L1715">        batch.end();</span>
+<span class="nc" id="L1716">        dibujarAnuncioFase(w, h);</span>
+<span class="nc" id="L1717">        dibujarTutorial(w, h);</span>
+<span class="nc bnc" id="L1718" title="All 2 branches missed.">        if (dialogo != null) {</span>
+<span class="nc" id="L1719">            int heroe = MathUtils.clamp(personajeSeleccionado, 1, 3);</span>
+<span class="nc bnc" id="L1720" title="All 4 branches missed.">            Color colorHeroe = heroe == 1 ? DORADO : heroe == 2 ? Color.valueOf(&quot;b388ff&quot;) : Color.valueOf(&quot;69f0ae&quot;);</span>
+<span class="nc bnc" id="L1721" title="All 2 branches missed.">            String nombre = jugador instanceof Heroe hh ? hh.getNombreClase().toUpperCase() : &quot;HÉROE&quot;;</span>
+<span class="nc" id="L1722">            dialogo.dibujar(shapeRenderer, batch, w, h, jugador.getTexturaSelector(), nombre, colorHeroe);</span>
+        }
+<span class="nc" id="L1724">    }</span>
+
+    private static Color colorFase(int fase) {
+<span class="nc bnc" id="L1727" title="All 4 branches missed.">        return fase == 1 ? Color.valueOf(&quot;c0392b&quot;) : fase == 2 ? Color.valueOf(&quot;ff2e4d&quot;) : Color.valueOf(&quot;b04dff&quot;);</span>
+    }
+
+    /** Anuncio grande arriba de la pantalla: &quot;FASE 2&quot; / &quot;FASE 3&quot;. */
+    private void dibujarAnuncioFase(float w, float h) {
+<span class="nc bnc" id="L1732" title="All 4 branches missed.">        if (anuncioFase == null || tiempoAnuncio &lt;= 0f) {</span>
+<span class="nc" id="L1733">            return;</span>
+        }
+<span class="nc" id="L1735">        float t = 3.2f - tiempoAnuncio;</span>
+<span class="nc" id="L1736">        float alpha = Math.min(1f, Math.min(t / 0.25f, tiempoAnuncio / 0.6f));</span>
+<span class="nc" id="L1737">        float escala = 9f + Math.max(0f, 1f - t * 3f) * 5f;</span>
+<span class="nc bnc" id="L1738" title="All 2 branches missed.">        Color c = colorFase(jefe != null ? jefe.getFase() : 2);</span>
+<span class="nc" id="L1739">        iniciarFormas();</span>
+<span class="nc" id="L1740">        Color medio = new Color(0.05f, 0.0f, 0.06f, 0.8f * alpha);</span>
+<span class="nc" id="L1741">        Color borde = new Color(0.05f, 0.0f, 0.06f, 0f);</span>
+<span class="nc" id="L1742">        float yb = h - 310f;</span>
+<span class="nc" id="L1743">        shapeRenderer.rect(0, yb, w / 2f, 130f, borde, medio, medio, borde);</span>
+<span class="nc" id="L1744">        shapeRenderer.rect(w / 2f, yb, w / 2f, 130f, medio, borde, borde, medio);</span>
+<span class="nc" id="L1745">        shapeRenderer.setColor(c.r, c.g, c.b, alpha);</span>
+<span class="nc" id="L1746">        shapeRenderer.rect(w * 0.2f, yb, w * 0.6f, 4f);</span>
+<span class="nc" id="L1747">        shapeRenderer.rect(w * 0.2f, yb + 126f, w * 0.6f, 4f);</span>
+<span class="nc" id="L1748">        shapeRenderer.end();</span>
+<span class="nc" id="L1749">        batch.begin();</span>
+<span class="nc" id="L1750">        Recursos.textoCentrado(batch, anuncioFase, w / 2f, yb + 112f, Math.round(escala),</span>
+            new Color(c.r, c.g, c.b, alpha));
+<span class="nc bnc" id="L1752" title="All 2 branches missed.">        String sub = &quot;FASE 2&quot;.equals(anuncioFase) ? &quot;EL REY SOMBRÍO SE ENFURECE&quot; : &quot;¡FASE FINAL! LA OSCURIDAD TOTAL&quot;;</span>
+<span class="nc" id="L1753">        Recursos.textoCentrado(batch, sub, w / 2f, yb + 30f, 2f, new Color(1f, 1f, 1f, alpha));</span>
+<span class="nc" id="L1754">        batch.end();</span>
+<span class="nc" id="L1755">    }</span>
+
+    /** Globo de texto sobre la cabeza del jefe (fase 2, invocación, derrota). */
+    private void dibujarFraseJefe() {
+<span class="nc bnc" id="L1759" title="All 4 branches missed.">        if (jefe == null || jefe.getFrase() == null) {</span>
+<span class="nc" id="L1760">            return;</span>
+        }
+<span class="nc" id="L1762">        String frase = jefe.getFrase();</span>
+<span class="nc" id="L1763">        float alpha = Math.min(1f, jefe.getTiempoFrase() * 3f);</span>
+<span class="nc" id="L1764">        java.util.List&lt;String&gt; renglones = Dialogo.partirEnRenglones(frase, 340f, 2f);</span>
+<span class="nc" id="L1765">        float anchoMax = 0f;</span>
+<span class="nc bnc" id="L1766" title="All 2 branches missed.">        for (String r : renglones) {</span>
+<span class="nc" id="L1767">            anchoMax = Math.max(anchoMax, Recursos.medir(r, 2f));</span>
+<span class="nc" id="L1768">        }</span>
+<span class="nc" id="L1769">        float bw = anchoMax + 30f;</span>
+<span class="nc" id="L1770">        float bh = renglones.size() * 22f + 20f;</span>
+<span class="nc" id="L1771">        float bx = MathUtils.clamp(jefe.getX() + jefe.getAncho() / 2f - bw / 2f, camX + 10f,</span>
+<span class="nc" id="L1772">            camX + Gdx.graphics.getWidth() - bw - 10f);</span>
+<span class="nc" id="L1773">        float by = jefe.getY() + jefe.getAlto() + 40f;</span>
+<span class="nc" id="L1774">        iniciarFormas();</span>
+<span class="nc" id="L1775">        Recursos.panel(shapeRenderer, bx, by, bw, bh, 3f, new Color(0.95f, 0.92f, 0.88f, alpha),</span>
+            new Color(0.1f, 0.02f, 0.05f, alpha));
+<span class="nc" id="L1777">        float pico = jefe.getX() + jefe.getAncho() / 2f;</span>
+<span class="nc" id="L1778">        shapeRenderer.setColor(0.95f, 0.92f, 0.88f, alpha);</span>
+<span class="nc" id="L1779">        shapeRenderer.triangle(pico - 10f, by + 2f, pico + 10f, by + 2f, pico, by - 14f);</span>
+<span class="nc" id="L1780">        shapeRenderer.end();</span>
+<span class="nc" id="L1781">        batch.begin();</span>
+<span class="nc" id="L1782">        float ty = by + bh - 12f;</span>
+<span class="nc bnc" id="L1783" title="All 2 branches missed.">        for (String r : renglones) {</span>
+<span class="nc" id="L1784">            Recursos.textoCentrado(batch, r, bx + bw / 2f, ty, 2f, new Color(0.7f, 0.05f, 0.12f, alpha));</span>
+<span class="nc" id="L1785">            ty -= 22f;</span>
+<span class="nc" id="L1786">        }</span>
+<span class="nc" id="L1787">        batch.end();</span>
+<span class="nc" id="L1788">    }</span>
+
+    @Override
+    public void resize(int width, int height) {
+<span class="nc" id="L1792">        camara.setToOrtho(false, width, height);</span>
+<span class="nc" id="L1793">        matrizHud.setToOrtho2D(0, 0, width, height);</span>
+<span class="nc" id="L1794">        combate.anchoPantalla = width;</span>
+<span class="nc" id="L1795">        combate.altoPantalla = height;</span>
+<span class="nc" id="L1796">    }</span>
+
+<span class="nc" id="L1798">    @Override public void show() {}</span>
+<span class="nc" id="L1799">    @Override public void pause() {}</span>
+<span class="nc" id="L1800">    @Override public void resume() {}</span>
+<span class="nc" id="L1801">    @Override public void hide() {}</span>
+
+    @Override
+    public void dispose() {
+<span class="nc" id="L1805">        batch.dispose();</span>
+<span class="nc" id="L1806">        shapeRenderer.dispose();</span>
+
+<span class="nc bnc" id="L1808" title="All 2 branches missed.">        if (jugador != null) {</span>
+<span class="nc" id="L1809">            jugador.dispose();</span>
+        }
+<span class="nc bnc" id="L1811" title="All 2 branches missed.">        for (Item item : items) {</span>
+<span class="nc" id="L1812">            item.dispose();</span>
+<span class="nc" id="L1813">        }</span>
+<span class="nc" id="L1814">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

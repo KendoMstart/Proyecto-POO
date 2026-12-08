@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Pinchos.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Pinchos.java</span></div><h1>Pinchos.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+/**
+ * Obstáculo peligroso: al tocarlo el héroe pierde una vida
+ * (el escudo del Guerrero sí lo bloquea) y rebota hacia arriba.
+ * Usa el mismo recibirDanio() que el resto del juego, así que respeta
+ * la invulnerabilidad temporal.
+ */
+public class Pinchos extends ElementoMapa {
+
+<span class="nc" id="L14">    public enum Estilo { ESTACAS, ROCA_AFILADA, CRISTAL }</span>
+
+    private static final float REBOTE = 380f;
+
+    private final Estilo estilo;
+
+    public Pinchos(float fraccionX, float alturaSobrePiso, float ancho, float alto, Estilo estilo) {
+<span class="nc" id="L21">        super(fraccionX, alturaSobrePiso, ancho, alto);</span>
+<span class="nc" id="L22">        this.estilo = estilo;</span>
+<span class="nc" id="L23">    }</span>
+
+    /** Pinchos apoyados encima de una plataforma. */
+    public static Pinchos sobre(ElementoMapa base, float desplazamiento,
+                                float ancho, float alto, Estilo estilo) {
+<span class="nc" id="L28">        Pinchos p = new Pinchos(base.getFraccionX(), base.getAlturaSuperior(), ancho, alto, estilo);</span>
+<span class="nc" id="L29">        p.desplazamientoX = base.getDesplazamientoX() + desplazamiento;</span>
+<span class="nc" id="L30">        return p;</span>
+    }
+
+    @Override
+    public void alColisionar(Personaje p, float w, float xAnterior, float yAnterior) {
+        // Zona de daño un poco más pequeña que el dibujo para que sea justo
+<span class="nc" id="L36">        float zx = getX(w) + ancho * 0.12f;</span>
+<span class="nc" id="L37">        float zw = ancho * 0.76f;</span>
+<span class="nc" id="L38">        float zy = getY();</span>
+<span class="nc" id="L39">        float zh = alto * 0.6f;</span>
+
+<span class="nc bnc" id="L41" title="All 2 branches missed.">        boolean toca = p.getX() &lt; zx + zw</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">            &amp;&amp; p.getX() + p.getAncho() &gt; zx</span>
+<span class="nc bnc" id="L43" title="All 2 branches missed.">            &amp;&amp; p.getY() &lt; zy + zh</span>
+<span class="nc bnc" id="L44" title="All 2 branches missed.">            &amp;&amp; p.getY() + p.getAlto() &gt; zy;</span>
+
+<span class="nc bnc" id="L46" title="All 4 branches missed.">        if (toca &amp;&amp; p.tiempoInvulnerable &lt;= 0f) {</span>
+<span class="nc" id="L47">            p.recibirDanio();</span>
+<span class="nc" id="L48">            p.velocidadY = REBOTE;</span>
+<span class="nc" id="L49">            p.enSuelo = false;</span>
+        }
+<span class="nc" id="L51">    }</span>
+
+    @Override
+    public void dibujar(ShapeRenderer sr, float w) {
+<span class="nc" id="L55">        float x = getX(w);</span>
+<span class="nc" id="L56">        float y = getY();</span>
+<span class="nc" id="L57">        int n = Math.max(2, Math.round(ancho / 18f));</span>
+<span class="nc" id="L58">        float paso = ancho / n;</span>
+
+        Color base;
+        Color brillo;
+<span class="nc bnc" id="L62" title="All 3 branches missed.">        switch (estilo) {</span>
+            case CRISTAL:
+<span class="nc" id="L64">                base = Color.valueOf(&quot;8e24aa&quot;);</span>
+<span class="nc" id="L65">                brillo = Color.valueOf(&quot;e1a8ff&quot;);</span>
+<span class="nc" id="L66">                break;</span>
+            case ROCA_AFILADA:
+<span class="nc" id="L68">                base = Color.valueOf(&quot;8a6a3a&quot;);</span>
+<span class="nc" id="L69">                brillo = Color.valueOf(&quot;d9b777&quot;);</span>
+<span class="nc" id="L70">                break;</span>
+            case ESTACAS:
+            default:
+<span class="nc" id="L73">                base = Color.valueOf(&quot;7a4a22&quot;);</span>
+<span class="nc" id="L74">                brillo = Color.valueOf(&quot;c28a4e&quot;);</span>
+                break;
+        }
+
+<span class="nc bnc" id="L78" title="All 2 branches missed.">        for (int i = 0; i &lt; n; i++) {</span>
+<span class="nc" id="L79">            float ini = x + i * paso;</span>
+<span class="nc bnc" id="L80" title="All 2 branches missed.">            float alturaPico = alto * (i % 2 == 0 ? 1f : 0.78f);</span>
+<span class="nc" id="L81">            sr.setColor(base);</span>
+<span class="nc" id="L82">            sr.triangle(ini, y, ini + paso, y, ini + paso / 2f, y + alturaPico);</span>
+<span class="nc" id="L83">            sr.setColor(brillo);</span>
+<span class="nc" id="L84">            sr.triangle(ini + paso * 0.30f, y, ini + paso * 0.55f, y, ini + paso * 0.5f, y + alturaPico * 0.8f);</span>
+        }
+<span class="nc" id="L86">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

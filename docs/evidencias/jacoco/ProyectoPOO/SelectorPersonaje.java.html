@@ -1,0 +1,286 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SelectorPersonaje.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">SelectorPersonaje.java</span></div><h1>SelectorPersonaje.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/** Selección de héroe con tarjetas animadas, estadísticas y habilidades. */
+public class SelectorPersonaje implements Screen {
+
+    private final Main game;
+    private final Escenario escenario;
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+
+<span class="nc" id="L21">    private final String[] nombres = {&quot;GUERRERO&quot;, &quot;MAGO&quot;, &quot;ARQUERO&quot;};</span>
+
+<span class="nc" id="L23">    private final String[] spritesCuerpo = {</span>
+        PRS1.SPRITE_DERECHA,
+        PRS2.SPRITE_DERECHA,
+        PRS3.SPRITE_DERECHA
+    };
+
+<span class="nc" id="L29">    private final Color[] colores = {</span>
+<span class="nc" id="L30">        Color.valueOf(&quot;ffd54f&quot;),</span>
+<span class="nc" id="L31">        Color.valueOf(&quot;b388ff&quot;),</span>
+<span class="nc" id="L32">        Color.valueOf(&quot;69f0ae&quot;)</span>
+    };
+
+    // PODER, ALCANCE, DEFENSA (de 1 a 5)
+<span class="nc" id="L36">    private final int[][] estadisticas = {</span>
+        {5, 2, 5},
+        {4, 4, 2},
+        {3, 5, 3}
+    };
+<span class="nc" id="L41">    private final String[] nombresEstadisticas = {&quot;PODER&quot;, &quot;ALCANCE&quot;, &quot;DEFENSA&quot;};</span>
+
+<span class="nc" id="L43">    private final String[][] habilidades = {</span>
+        {&quot;IZQ: ESPADAZO&quot;, &quot;DER: ONDA DE ESPADA&quot;, &quot;Q: ESCUDO&quot;},
+        {&quot;IZQ: BOLA MÁGICA&quot;, &quot;DER: EXPLOSIÓN&quot;, &quot;Q: TELETRANSPORTE&quot;},
+        {&quot;IZQ: FLECHA&quot;, &quot;DER: DISPARO TRIPLE&quot;, &quot;Q: DASH EVASIVO&quot;}
+    };
+
+<span class="nc" id="L49">    private final Texture[] texturasPreview = new Texture[3];</span>
+    private Texture fondo;
+<span class="nc" id="L51">    private int seleccionado = 0;</span>
+<span class="nc" id="L52">    private final float[] elevacion = new float[3];</span>
+<span class="nc" id="L53">    private float reloj = 0f;</span>
+<span class="nc" id="L54">    private boolean saliendo = false; // evita seguir dibujando con recursos ya liberados</span>
+
+<span class="nc" id="L56">    public SelectorPersonaje(Main game, Escenario escenario) {</span>
+<span class="nc" id="L57">        this.game = game;</span>
+<span class="nc bnc" id="L58" title="All 2 branches missed.">        this.escenario = (escenario != null) ? escenario : new EscenarioPradera();</span>
+<span class="nc" id="L59">        this.batch = new SpriteBatch();</span>
+<span class="nc" id="L60">        this.shapes = new ShapeRenderer();</span>
+<span class="nc" id="L61">        Gdx.input.setInputProcessor(null);</span>
+<span class="nc" id="L62">        Sonido.musica(&quot;menu&quot;);</span>
+
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L65">            texturasPreview[i] = Personaje.cargarTexturaSegura(spritesCuerpo[i], colores[i]);</span>
+        }
+        try {
+<span class="nc bnc" id="L68" title="All 2 branches missed.">            if (Gdx.files.internal(&quot;fondo.png&quot;).exists()) {</span>
+<span class="nc" id="L69">                fondo = new Texture(Gdx.files.internal(&quot;fondo.png&quot;));</span>
+<span class="nc" id="L70">                fondo.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);</span>
+            }
+<span class="nc" id="L72">        } catch (Exception ignored) {</span>
+<span class="nc" id="L73">        }</span>
+<span class="nc" id="L74">    }</span>
+
+    public SelectorPersonaje(Main game) {
+<span class="nc" id="L77">        this(game, new EscenarioPradera());</span>
+<span class="nc" id="L78">    }</span>
+
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L82">        reloj += delta;</span>
+<span class="nc" id="L83">        float ancho = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L84">        float alto = Gdx.graphics.getHeight();</span>
+
+<span class="nc" id="L86">        float cardAncho = Math.min(300f, (ancho - 120f) / 3f);</span>
+<span class="nc" id="L87">        float cardAlto = 420f;</span>
+<span class="nc" id="L88">        float espacio = 40f;</span>
+<span class="nc" id="L89">        float totalAncho = cardAncho * 3f + espacio * 2f;</span>
+<span class="nc" id="L90">        float inicioX = (ancho - totalAncho) / 2f;</span>
+<span class="nc" id="L91">        float cardY = (alto - cardAlto) / 2f - 30f;</span>
+
+        // Mouse: pasar por encima selecciona, clic confirma
+<span class="nc" id="L94">        float mx = Gdx.input.getX();</span>
+<span class="nc" id="L95">        float my = alto - Gdx.input.getY();</span>
+<span class="nc bnc" id="L96" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L97">            float cx = inicioX + i * (cardAncho + espacio);</span>
+<span class="nc bnc" id="L98" title="All 8 branches missed.">            boolean encima = mx &gt;= cx &amp;&amp; mx &lt;= cx + cardAncho &amp;&amp; my &gt;= cardY &amp;&amp; my &lt;= cardY + cardAlto;</span>
+<span class="nc bnc" id="L99" title="All 6 branches missed.">            if (encima &amp;&amp; (Gdx.input.getDeltaX() != 0 || Gdx.input.getDeltaY() != 0)) {</span>
+<span class="nc" id="L100">                seleccionado = i;</span>
+            }
+<span class="nc bnc" id="L102" title="All 4 branches missed.">            if (encima &amp;&amp; Gdx.input.justTouched()) {</span>
+<span class="nc" id="L103">                seleccionado = i;</span>
+<span class="nc" id="L104">                confirmarSeleccion();</span>
+<span class="nc" id="L105">                return;</span>
+            }
+        }
+
+<span class="nc" id="L109">        int antes = seleccionado;</span>
+<span class="nc" id="L110">        procesarEntrada();</span>
+<span class="nc bnc" id="L111" title="All 2 branches missed.">        if (saliendo) {</span>
+<span class="nc" id="L112">            return;</span>
+        }
+<span class="nc bnc" id="L114" title="All 2 branches missed.">        if (antes != seleccionado) {</span>
+<span class="nc" id="L115">            Sonido.reproducir(&quot;menu_mover&quot;, 0.6f, false);</span>
+        }
+
+<span class="nc bnc" id="L118" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc bnc" id="L119" title="All 2 branches missed.">            float objetivo = i == seleccionado ? 1f : 0f;</span>
+<span class="nc" id="L120">            elevacion[i] += (objetivo - elevacion[i]) * Math.min(1f, delta * 10f);</span>
+        }
+
+<span class="nc" id="L123">        Gdx.gl.glClearColor(0.07f, 0.06f, 0.12f, 1f);</span>
+<span class="nc" id="L124">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L125">        batch.getProjectionMatrix().setToOrtho2D(0, 0, ancho, alto);</span>
+<span class="nc" id="L126">        shapes.getProjectionMatrix().setToOrtho2D(0, 0, ancho, alto);</span>
+
+        // Fondo oscurecido
+<span class="nc" id="L129">        batch.begin();</span>
+<span class="nc bnc" id="L130" title="All 2 branches missed.">        if (fondo != null) {</span>
+<span class="nc" id="L131">            batch.setColor(0.28f, 0.26f, 0.38f, 1f);</span>
+            // Solo la parte baja de la ilustración (sin el logotipo)
+<span class="nc" id="L133">            int recorte = (int) (fondo.getHeight() * 0.22f);</span>
+<span class="nc" id="L134">            batch.draw(fondo, 0, 0, ancho, alto, 0, recorte, fondo.getWidth(), fondo.getHeight() - recorte, false, false);</span>
+<span class="nc" id="L135">            batch.setColor(Color.WHITE);</span>
+        }
+<span class="nc" id="L137">        batch.end();</span>
+
+<span class="nc" id="L139">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L140">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L141">        shapes.begin(ShapeRenderer.ShapeType.Filled);</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L143">            float cx = inicioX + i * (cardAncho + espacio);</span>
+<span class="nc" id="L144">            float cy = cardY + elevacion[i] * 14f;</span>
+<span class="nc" id="L145">            Color c = colores[i];</span>
+
+            // Resplandor de la tarjeta elegida
+<span class="nc bnc" id="L148" title="All 2 branches missed.">            if (elevacion[i] &gt; 0.05f) {</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">                for (int k = 3; k &gt;= 1; k--) {</span>
+<span class="nc" id="L150">                    shapes.setColor(c.r, c.g, c.b, 0.06f * elevacion[i]);</span>
+<span class="nc" id="L151">                    shapes.rect(cx - k * 8f, cy - k * 8f, cardAncho + k * 16f, cardAlto + k * 16f);</span>
+                }
+            }
+<span class="nc" id="L154">            shapes.setColor(0f, 0f, 0f, 0.5f);</span>
+<span class="nc" id="L155">            shapes.rect(cx + 8f, cy - 8f, cardAncho, cardAlto);</span>
+<span class="nc" id="L156">            Color relleno = new Color(0.10f, 0.09f, 0.16f, 0.95f).lerp(c, 0.12f * elevacion[i]);</span>
+<span class="nc" id="L157">            Color borde = new Color(0.3f, 0.28f, 0.4f, 1f).lerp(c, elevacion[i]);</span>
+<span class="nc" id="L158">            Recursos.panel(shapes, cx, cy, cardAncho, cardAlto, 5f, relleno, borde);</span>
+
+            // Pedestal de luz bajo el héroe
+<span class="nc" id="L161">            float py = cy + 205f;</span>
+<span class="nc" id="L162">            shapes.setColor(c.r, c.g, c.b, 0.18f + 0.2f * elevacion[i]);</span>
+<span class="nc" id="L163">            shapes.ellipse(cx + cardAncho / 2f - 60f, py - 8f, 120f, 22f);</span>
+
+            // Barras de estadísticas
+<span class="nc bnc" id="L166" title="All 2 branches missed.">            for (int s = 0; s &lt; 3; s++) {</span>
+<span class="nc" id="L167">                float by = cy + 150f - s * 26f;</span>
+<span class="nc bnc" id="L168" title="All 2 branches missed.">                for (int n = 0; n &lt; 5; n++) {</span>
+<span class="nc" id="L169">                    float bx = cx + cardAncho - 24f - (5 - n) * 22f;</span>
+<span class="nc bnc" id="L170" title="All 2 branches missed.">                    if (n &lt; estadisticas[i][s]) {</span>
+<span class="nc" id="L171">                        shapes.setColor(c);</span>
+                    } else {
+<span class="nc" id="L173">                        shapes.setColor(0.22f, 0.2f, 0.3f, 1f);</span>
+                    }
+<span class="nc" id="L175">                    shapes.rect(bx, by - 12f, 18f, 12f);</span>
+                }
+            }
+        }
+<span class="nc" id="L179">        shapes.end();</span>
+
+<span class="nc" id="L181">        batch.begin();</span>
+<span class="nc" id="L182">        Recursos.textoCentrado(batch, &quot;ELIGE TU HÉROE&quot;, ancho / 2f, alto - 40f, 6f, Color.WHITE);</span>
+<span class="nc bnc" id="L183" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L184">            float cx = inicioX + i * (cardAncho + espacio);</span>
+<span class="nc" id="L185">            float cy = cardY + elevacion[i] * 14f;</span>
+<span class="nc" id="L186">            Color c = colores[i];</span>
+
+            // Héroe de cuerpo entero, respira y salta cuando está elegido
+<span class="nc" id="L189">            Texture t = texturasPreview[i];</span>
+<span class="nc" id="L190">            float spriteAlto = 170f;</span>
+<span class="nc" id="L191">            float spriteAncho = spriteAlto * t.getWidth() / (float) t.getHeight();</span>
+<span class="nc bnc" id="L192" title="All 2 branches missed.">            float salto = i == seleccionado ? Math.abs(MathUtils.sin(reloj * 4f)) * 10f : 0f;</span>
+<span class="nc" id="L193">            float respiro = 1f + 0.02f * MathUtils.sin(reloj * 2.5f + i);</span>
+<span class="nc" id="L194">            float py = cy + 205f;</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">            batch.setColor(i == seleccionado ? Color.WHITE : new Color(0.65f, 0.65f, 0.7f, 1f));</span>
+<span class="nc" id="L196">            batch.draw(t, cx + (cardAncho - spriteAncho) / 2f, py + salto, spriteAncho, spriteAlto * respiro);</span>
+<span class="nc" id="L197">            batch.setColor(Color.WHITE);</span>
+
+<span class="nc" id="L199">            Recursos.textoCentrado(batch, &quot;[&quot; + (i + 1) + &quot;]&quot;, cx + cardAncho / 2f, cy + cardAlto - 16f, 2f,</span>
+                new Color(0.7f, 0.7f, 0.8f, 1f));
+<span class="nc" id="L201">            Recursos.textoCentrado(batch, nombres[i], cx + cardAncho / 2f, cy + 196f, 4f, c);</span>
+
+<span class="nc bnc" id="L203" title="All 2 branches missed.">            for (int s = 0; s &lt; 3; s++) {</span>
+<span class="nc" id="L204">                Recursos.texto(batch, nombresEstadisticas[s], cx + 20f, cy + 150f - s * 26f, 2f,</span>
+                    new Color(0.85f, 0.85f, 0.9f, 1f));
+            }
+<span class="nc bnc" id="L207" title="All 2 branches missed.">            for (int s = 0; s &lt; 3; s++) {</span>
+<span class="nc" id="L208">                Recursos.texto(batch, habilidades[i][s], cx + 20f, cy + 74f - s * 22f, 2f,</span>
+<span class="nc bnc" id="L209" title="All 2 branches missed.">                    i == seleccionado ? Color.WHITE : new Color(0.7f, 0.7f, 0.78f, 1f));</span>
+            }
+        }
+
+<span class="nc" id="L213">        float parpadeo = 0.5f + 0.5f * MathUtils.sin(reloj * 3f);</span>
+<span class="nc" id="L214">        Recursos.textoCentrado(batch, &quot;FLECHAS  ELEGIR      ENTER  CONFIRMAR      [1] [2] [3]  ELECCIÓN RÁPIDA&quot;,</span>
+            ancho / 2f, 44f, 2f, new Color(1f, 1f, 1f, 0.45f + 0.4f * parpadeo));
+<span class="nc" id="L216">        batch.end();</span>
+<span class="nc" id="L217">    }</span>
+
+    private void procesarEntrada() {
+<span class="nc bnc" id="L220" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_1)) {</span>
+<span class="nc" id="L221">            seleccionado = 0;</span>
+<span class="nc" id="L222">            confirmarSeleccion();</span>
+<span class="nc" id="L223">            return;</span>
+        }
+<span class="nc bnc" id="L225" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_2) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_2)) {</span>
+<span class="nc" id="L226">            seleccionado = 1;</span>
+<span class="nc" id="L227">            confirmarSeleccion();</span>
+<span class="nc" id="L228">            return;</span>
+        }
+<span class="nc bnc" id="L230" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_3) || Gdx.input.isKeyJustPressed(Input.Keys.NUMPAD_3)) {</span>
+<span class="nc" id="L231">            seleccionado = 2;</span>
+<span class="nc" id="L232">            confirmarSeleccion();</span>
+<span class="nc" id="L233">            return;</span>
+        }
+<span class="nc bnc" id="L235" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.LEFT) || Gdx.input.isKeyJustPressed(Input.Keys.A)) {</span>
+<span class="nc" id="L236">            seleccionado = (seleccionado + 2) % 3;</span>
+        }
+<span class="nc bnc" id="L238" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.RIGHT) || Gdx.input.isKeyJustPressed(Input.Keys.D)) {</span>
+<span class="nc" id="L239">            seleccionado = (seleccionado + 1) % 3;</span>
+        }
+<span class="nc bnc" id="L241" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {</span>
+<span class="nc" id="L242">            confirmarSeleccion();</span>
+        }
+<span class="nc" id="L244">    }</span>
+
+    private void confirmarSeleccion() {
+<span class="nc" id="L247">        saliendo = true;</span>
+<span class="nc" id="L248">        Sonido.reproducir(&quot;menu_aceptar&quot;, 1f, false);</span>
+<span class="nc" id="L249">        Personaje elegido = crearPersonaje(seleccionado, 150f, escenario.getAlturaPiso(), 48f, 64f);</span>
+<span class="nc" id="L250">        game.setScreen(new PantallaJuego(game, escenario, elegido));</span>
+<span class="nc" id="L251">        dispose();</span>
+<span class="nc" id="L252">    }</span>
+
+    private Personaje crearPersonaje(int indice, float x, float y, float ancho, float alto) {
+<span class="nc bnc" id="L255" title="All 3 branches missed.">        switch (indice) {</span>
+            case 1:
+<span class="nc" id="L257">                return new PRS2(x, y, ancho, alto);</span>
+            case 2:
+<span class="nc" id="L259">                return new PRS3(x, y, ancho, alto);</span>
+            case 0:
+            default:
+<span class="nc" id="L262">                return new PRS1(x, y, ancho, alto);</span>
+        }
+    }
+
+<span class="nc" id="L266">    @Override public void show() {}</span>
+<span class="nc" id="L267">    @Override public void resize(int width, int height) {}</span>
+<span class="nc" id="L268">    @Override public void pause() {}</span>
+<span class="nc" id="L269">    @Override public void resume() {}</span>
+<span class="nc" id="L270">    @Override public void hide() {}</span>
+
+    @Override
+    public void dispose() {
+<span class="nc" id="L274">        batch.dispose();</span>
+<span class="nc" id="L275">        shapes.dispose();</span>
+<span class="nc bnc" id="L276" title="All 2 branches missed.">        for (int i = 0; i &lt; texturasPreview.length; i++) {</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">            if (texturasPreview[i] != null) {</span>
+<span class="nc" id="L278">                texturasPreview[i].dispose();</span>
+            }
+        }
+<span class="nc bnc" id="L281" title="All 2 branches missed.">        if (fondo != null) {</span>
+<span class="nc" id="L282">            fondo.dispose();</span>
+        }
+<span class="nc" id="L284">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Flecha.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Flecha.java</span></div><h1>Flecha.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+public class Flecha {
+
+    private float x;
+    private float y;
+    private float velocidadX;
+    private float velocidadY;
+
+<span class="nc" id="L10">    private final float ancho = 30f;</span>
+<span class="nc" id="L11">    private final float alto = 8f;</span>
+
+    // Alcance máximo: la flecha cae y desaparece al recorrer esta distancia
+    public static final float ALCANCE = 650f;
+<span class="nc" id="L15">    private float recorrido = 0f;</span>
+
+<span class="nc" id="L17">    public Flecha(float x, float y, boolean haciaDerecha, float velocidadVertical) {</span>
+<span class="nc" id="L18">        this.x = x;</span>
+<span class="nc" id="L19">        this.y = y;</span>
+<span class="nc bnc" id="L20" title="All 2 branches missed.">        this.velocidadX = haciaDerecha ? 650f : -650f;</span>
+<span class="nc" id="L21">        this.velocidadY = velocidadVertical;</span>
+<span class="nc" id="L22">    }</span>
+
+    public void actualizar(float delta) {
+<span class="nc" id="L25">        x += velocidadX * delta;</span>
+<span class="nc" id="L26">        y += velocidadY * delta;</span>
+<span class="nc" id="L27">        recorrido += Math.abs(velocidadX) * delta;</span>
+<span class="nc" id="L28">    }</span>
+
+    /** ¿Ya recorrió todo su alcance? */
+    public boolean agotada() {
+<span class="nc bnc" id="L32" title="All 2 branches missed.">        return recorrido &gt;= ALCANCE;</span>
+    }
+
+    public float getVelocidadX() {
+<span class="nc" id="L36">        return velocidadX;</span>
+    }
+
+    public float getVelocidadY() {
+<span class="nc" id="L40">        return velocidadY;</span>
+    }
+
+    public float getX() {
+<span class="nc" id="L44">        return x;</span>
+    }
+
+    public float getY() {
+<span class="nc" id="L48">        return y;</span>
+    }
+
+    public float getAncho() {
+<span class="nc" id="L52">        return ancho;</span>
+    }
+
+    public float getAlto() {
+<span class="nc" id="L56">        return alto;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

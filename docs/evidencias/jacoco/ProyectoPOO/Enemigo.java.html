@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Enemigo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Enemigo.java</span></div><h1>Enemigo.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Clase base de todos los enemigos (herencia + polimorfismo).
+ *
+ * Cada enemigo vive en una ZONA: un tramo horizontal [limiteIzq, limiteDer]
+ * sobre una superficie (el suelo o una plataforma). Patrulla esa zona y solo
+ * persigue o ataca al jugador cuando este entra en su rango.
+ *
+ * Los hijos deciden su inteligencia (actualizarIA) y su aspecto (dibujarCuerpo).
+ */
+public abstract class Enemigo {
+
+<span class="nc" id="L18">    protected static final Color BLANCO = Color.WHITE;</span>
+    private static final float DURACION_MUERTE = 0.7f;
+    private static final float DURACION_DESTELLO = 0.14f;
+
+    protected float x, y;              // esquina inferior izquierda (los pies)
+    protected final float ancho, alto;
+    protected final float suelo;       // altura de la superficie donde está
+    protected final float limiteIzq, limiteDer;
+    protected final PaletaEnemigo paleta;
+
+    protected int vida;
+    protected int vidaMaxima;
+<span class="nc" id="L30">    protected boolean mirandoDerecha = false;</span>
+<span class="nc" id="L31">    protected float reloj = MathUtils.random(10f);</span>
+<span class="nc" id="L32">    protected float empujeX = 0f;</span>
+<span class="nc" id="L33">    protected float tiempoDestello = 0f;</span>
+<span class="nc" id="L34">    protected float tiempoAturdido = 0f;</span>
+<span class="nc" id="L35">    protected float esperaInicial = 1.2f;   // no ataca nada más empezar el nivel</span>
+
+<span class="nc" id="L37">    private boolean muriendo = false;</span>
+<span class="nc" id="L38">    private float tiempoMuerte = 0f;</span>
+<span class="nc" id="L39">    private int ultimoAtaqueRecibido = -1;</span>
+<span class="nc" id="L40">    private float tiempoBarraVisible = 0f;</span>
+
+<span class="nc" id="L42">    private final Color tmp = new Color();</span>
+
+    /** Primera pasada de dibujo: silueta oscura un poco más grande (contorno pixel-art). */
+<span class="nc" id="L45">    protected boolean modoContorno = false;</span>
+    private static final float GROSOR_CONTORNO = 2f;
+<span class="nc" id="L47">    private static final Color COLOR_CONTORNO = new Color(0.06f, 0.04f, 0.08f, 1f);</span>
+
+    protected Enemigo(float x, float suelo, float ancho, float alto,
+<span class="nc" id="L50">                      float limiteIzq, float limiteDer, int vida, PaletaEnemigo paleta) {</span>
+<span class="nc" id="L51">        this.x = x;</span>
+<span class="nc" id="L52">        this.y = suelo;</span>
+<span class="nc" id="L53">        this.suelo = suelo;</span>
+<span class="nc" id="L54">        this.ancho = ancho;</span>
+<span class="nc" id="L55">        this.alto = alto;</span>
+<span class="nc" id="L56">        this.limiteIzq = limiteIzq;</span>
+<span class="nc" id="L57">        this.limiteDer = Math.max(limiteIzq + ancho, limiteDer);</span>
+<span class="nc" id="L58">        this.vida = vida;</span>
+<span class="nc" id="L59">        this.vidaMaxima = vida;</span>
+<span class="nc" id="L60">        this.paleta = paleta;</span>
+<span class="nc" id="L61">    }</span>
+
+    // ------------------------------------------------------------------
+    // Ciclo de vida
+    // ------------------------------------------------------------------
+    public final void actualizar(float delta, Personaje jugador, Combate c) {
+<span class="nc" id="L67">        reloj += delta;</span>
+<span class="nc" id="L68">        tiempoDestello = Math.max(0f, tiempoDestello - delta);</span>
+<span class="nc" id="L69">        tiempoBarraVisible = Math.max(0f, tiempoBarraVisible - delta);</span>
+<span class="nc" id="L70">        esperaInicial = Math.max(0f, esperaInicial - delta);</span>
+
+<span class="nc bnc" id="L72" title="All 2 branches missed.">        if (muriendo) {</span>
+<span class="nc" id="L73">            tiempoMuerte += delta;</span>
+<span class="nc" id="L74">            actualizarMuerte(delta, tiempoMuerte, c);</span>
+<span class="nc" id="L75">            return;</span>
+        }
+
+        // Retroceso por los golpes del jugador
+<span class="nc bnc" id="L79" title="All 2 branches missed.">        if (empujeX != 0f) {</span>
+<span class="nc" id="L80">            x += empujeX * delta;</span>
+<span class="nc" id="L81">            empujeX *= Math.max(0f, 1f - 8f * delta);</span>
+<span class="nc bnc" id="L82" title="All 2 branches missed.">            if (Math.abs(empujeX) &lt; 8f) {</span>
+<span class="nc" id="L83">                empujeX = 0f;</span>
+            }
+        }
+<span class="nc" id="L86">        limitarAZona();</span>
+
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        if (tiempoAturdido &gt; 0f) {</span>
+<span class="nc" id="L89">            tiempoAturdido -= delta;</span>
+<span class="nc" id="L90">            return;</span>
+        }
+<span class="nc" id="L92">        actualizarIA(delta, jugador, c);</span>
+<span class="nc" id="L93">        limitarAZona();</span>
+<span class="nc" id="L94">    }</span>
+
+    protected void limitarAZona() {
+<span class="nc bnc" id="L97" title="All 2 branches missed.">        if (x &lt; limiteIzq) {</span>
+<span class="nc" id="L98">            x = limiteIzq;</span>
+        }
+<span class="nc bnc" id="L100" title="All 2 branches missed.">        if (x + ancho &gt; limiteDer) {</span>
+<span class="nc" id="L101">            x = limiteDer - ancho;</span>
+        }
+<span class="nc" id="L103">    }</span>
+
+    protected abstract void actualizarIA(float delta, Personaje jugador, Combate c);
+
+    // ------------------------------------------------------------------
+    // Recibir daño
+    // ------------------------------------------------------------------
+    /**
+     * @param ataqueId identifica un ataque que dura varios cuadros (espadazo, explosión)
+     *                 para que golpee una sola vez. Usar -1 para proyectiles.
+     * @return true si este golpe lo derrotó
+     */
+    public boolean recibirGolpe(int danio, float origenX, int ataqueId, Efectos ef) {
+<span class="nc bnc" id="L116" title="All 2 branches missed.">        if (!puedeSerGolpeado()) {</span>
+<span class="nc" id="L117">            return false;</span>
+        }
+<span class="nc bnc" id="L119" title="All 2 branches missed.">        if (ataqueId &gt;= 0) {</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">            if (ataqueId == ultimoAtaqueRecibido) {</span>
+<span class="nc" id="L121">                return false;</span>
+            }
+<span class="nc" id="L123">            ultimoAtaqueRecibido = ataqueId;</span>
+        }
+
+<span class="nc" id="L126">        vida -= danio;</span>
+<span class="nc" id="L127">        tiempoDestello = DURACION_DESTELLO;</span>
+<span class="nc" id="L128">        tiempoBarraVisible = 3f;</span>
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        float dir = (x + ancho / 2f) &gt;= origenX ? 1f : -1f;</span>
+<span class="nc" id="L130">        empujeX = dir * 260f * resistenciaEmpuje();</span>
+<span class="nc" id="L131">        alRecibirGolpe();</span>
+
+<span class="nc" id="L133">        float cx = x + ancho / 2f;</span>
+<span class="nc" id="L134">        float cy = y + alto / 2f;</span>
+<span class="nc" id="L135">        ef.estallido(cx, cy, 8, paleta.piel, 220f, 5f);</span>
+<span class="nc" id="L136">        ef.chispas(cx, cy, 6, Color.WHITE, 260f);</span>
+<span class="nc" id="L137">        ef.texto(String.valueOf(danio), cx, y + alto + 22f, Color.valueOf(&quot;ffe066&quot;), 3f);</span>
+<span class="nc" id="L138">        Sonido.reproducir(&quot;golpe&quot;, 0.8f, true);</span>
+
+<span class="nc bnc" id="L140" title="All 2 branches missed.">        if (vida &lt;= 0) {</span>
+<span class="nc" id="L141">            vida = 0;</span>
+<span class="nc bnc" id="L142" title="All 2 branches missed.">            if (evitarDerrota(ef)) {</span>
+<span class="nc" id="L143">                return false;   // por ejemplo, el jefe pasa a su siguiente fase</span>
+            }
+<span class="nc" id="L145">            muriendo = true;</span>
+<span class="nc" id="L146">            alMorir(ef);</span>
+<span class="nc" id="L147">            return true;</span>
+        }
+<span class="nc" id="L149">        return false;</span>
+    }
+
+    /** Si devuelve true, llegar a 0 de vida no lo derrota (lo usa el jefe para cambiar de fase). */
+    protected boolean evitarDerrota(Efectos ef) {
+<span class="nc" id="L154">        return false;</span>
+    }
+
+    /** 1 = empuje normal, 0 = no se mueve (el jefe). */
+    protected float resistenciaEmpuje() {
+<span class="nc" id="L159">        return 1f;</span>
+    }
+
+    protected void alRecibirGolpe() {
+<span class="nc" id="L163">        tiempoAturdido = 0.18f;</span>
+<span class="nc" id="L164">    }</span>
+
+    protected void alMorir(Efectos ef) {
+<span class="nc" id="L167">        float cx = x + ancho / 2f;</span>
+<span class="nc" id="L168">        float cy = y + alto / 2f;</span>
+<span class="nc" id="L169">        ef.estallido(cx, cy, 26, paleta.ropa, 320f, 7f);</span>
+<span class="nc" id="L170">        ef.estallido(cx, cy, 14, paleta.piel, 260f, 6f);</span>
+<span class="nc" id="L171">        ef.chispas(cx, cy, 14, paleta.ojos, 240f);</span>
+<span class="nc" id="L172">        ef.temblar(4f, 0.15f);</span>
+<span class="nc" id="L173">        Sonido.reproducir(&quot;enemigo_muere&quot;, 0.8f, true);</span>
+<span class="nc" id="L174">    }</span>
+
+    public boolean puedeSerGolpeado() {
+<span class="nc bnc" id="L177" title="All 4 branches missed.">        return !muriendo &amp;&amp; vida &gt; 0;</span>
+    }
+
+    public boolean estaMuriendo() {
+<span class="nc" id="L181">        return muriendo;</span>
+    }
+
+    public boolean debeEliminarse() {
+<span class="nc bnc" id="L185" title="All 4 branches missed.">        return muriendo &amp;&amp; tiempoMuerte &gt;= duracionMuerte();</span>
+    }
+
+    /** Cuánto dura la animación de derrota. */
+    protected float duracionMuerte() {
+<span class="nc" id="L190">        return DURACION_MUERTE;</span>
+    }
+
+    /** Efectos mientras muere (el jefe explota varias veces). */
+    protected void actualizarMuerte(float delta, float tiempo, Combate c) {
+<span class="nc" id="L195">    }</span>
+
+    protected float getTiempoMuerte() {
+<span class="nc" id="L198">        return tiempoMuerte;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades de geometría
+    // ------------------------------------------------------------------
+    public boolean tocaRect(float rx, float ry, float rw, float rh) {
+<span class="nc bnc" id="L205" title="All 8 branches missed.">        return x &lt; rx + rw &amp;&amp; x + ancho &gt; rx &amp;&amp; y &lt; ry + rh &amp;&amp; y + alto &gt; ry;</span>
+    }
+
+    public boolean tocaCirculo(float cx, float cy, float r) {
+<span class="nc" id="L209">        float px = Math.max(x, Math.min(cx, x + ancho));</span>
+<span class="nc" id="L210">        float py = Math.max(y, Math.min(cy, y + alto));</span>
+<span class="nc" id="L211">        float dx = cx - px;</span>
+<span class="nc" id="L212">        float dy = cy - py;</span>
+<span class="nc bnc" id="L213" title="All 2 branches missed.">        return dx * dx + dy * dy &lt; r * r;</span>
+    }
+
+    protected float centroX() {
+<span class="nc" id="L217">        return x + ancho / 2f;</span>
+    }
+
+    protected float distanciaX(Personaje p) {
+<span class="nc" id="L221">        return (p.getX() + p.getAncho() / 2f) - centroX();</span>
+    }
+
+    /** ¿El jugador está más o menos a la altura de la superficie de este enemigo? */
+    protected boolean jugadorAMiAltura(Personaje p, float margenAbajo, float margenArriba) {
+<span class="nc bnc" id="L226" title="All 4 branches missed.">        return p.getY() &gt;= suelo - margenAbajo &amp;&amp; p.getY() &lt;= suelo + margenArriba;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Dibujo
+    // ------------------------------------------------------------------
+    public final void dibujar(ShapeRenderer sr) {
+<span class="nc" id="L233">        float alpha = 1f;</span>
+<span class="nc" id="L234">        float hundir = 0f;</span>
+<span class="nc bnc" id="L235" title="All 2 branches missed.">        if (muriendo) {</span>
+<span class="nc" id="L236">            float k = tiempoMuerte / duracionMuerte();</span>
+<span class="nc" id="L237">            alpha = 1f - k;</span>
+<span class="nc" id="L238">            hundir = k * 12f;</span>
+        }
+
+        // Sombra
+<span class="nc" id="L242">        float altura = Math.max(0f, y - suelo);</span>
+<span class="nc" id="L243">        float anchoSombra = ancho * (1f - Math.min(0.5f, altura / 300f));</span>
+<span class="nc" id="L244">        sr.setColor(0f, 0f, 0f, 0.3f * alpha);</span>
+<span class="nc" id="L245">        sr.ellipse(centroX() - anchoSombra / 2f, suelo - 5f, anchoSombra, 10f);</span>
+
+<span class="nc" id="L247">        float yOriginal = y;</span>
+<span class="nc" id="L248">        y -= hundir;</span>
+<span class="nc" id="L249">        modoContorno = true;</span>
+<span class="nc" id="L250">        dibujarCuerpo(sr, alpha);</span>
+<span class="nc" id="L251">        modoContorno = false;</span>
+<span class="nc" id="L252">        dibujarCuerpo(sr, alpha);</span>
+<span class="nc" id="L253">        y = yOriginal;</span>
+
+<span class="nc bnc" id="L255" title="All 4 branches missed.">        if (!muriendo &amp;&amp; tiempoBarraVisible &gt; 0f) {</span>
+<span class="nc" id="L256">            dibujarBarraVida(sr);</span>
+        }
+<span class="nc" id="L258">    }</span>
+
+    protected abstract void dibujarCuerpo(ShapeRenderer sr, float alpha);
+
+    protected void dibujarBarraVida(ShapeRenderer sr) {
+<span class="nc" id="L263">        float w = Math.max(40f, ancho);</span>
+<span class="nc" id="L264">        float bx = centroX() - w / 2f;</span>
+<span class="nc" id="L265">        float by = y + alto + 12f;</span>
+<span class="nc" id="L266">        float a = Math.min(1f, tiempoBarraVisible);</span>
+<span class="nc" id="L267">        sr.setColor(0f, 0f, 0f, 0.75f * a);</span>
+<span class="nc" id="L268">        sr.rect(bx - 2f, by - 2f, w + 4f, 9f);</span>
+<span class="nc" id="L269">        sr.setColor(0.35f, 0.08f, 0.08f, a);</span>
+<span class="nc" id="L270">        sr.rect(bx, by, w, 5f);</span>
+<span class="nc" id="L271">        sr.setColor(0.95f, 0.25f, 0.25f, a);</span>
+<span class="nc" id="L272">        sr.rect(bx, by, w * vida / (float) vidaMaxima, 5f);</span>
+<span class="nc" id="L273">        sr.setColor(1f, 0.7f, 0.7f, 0.6f * a);</span>
+<span class="nc" id="L274">        sr.rect(bx, by + 3f, w * vida / (float) vidaMaxima, 2f);</span>
+<span class="nc" id="L275">    }</span>
+
+    /**
+     * Rectángulo en coordenadas locales del enemigo (como si mirara a la derecha).
+     * Si mira a la izquierda se refleja automáticamente.
+     */
+    protected void rectLocal(ShapeRenderer sr, float lx, float ly, float w, float h) {
+<span class="nc bnc" id="L282" title="All 2 branches missed.">        float wx = mirandoDerecha ? x + lx : x + ancho - lx - w;</span>
+<span class="nc bnc" id="L283" title="All 2 branches missed.">        if (modoContorno) {</span>
+<span class="nc" id="L284">            float g = GROSOR_CONTORNO;</span>
+<span class="nc" id="L285">            sr.rect(wx - g, y + ly - g, w + g * 2f, h + g * 2f);</span>
+<span class="nc" id="L286">        } else {</span>
+<span class="nc" id="L287">            sr.rect(wx, y + ly, w, h);</span>
+        }
+<span class="nc" id="L289">    }</span>
+
+    /** Rectángulo girado alrededor de un pivote local (armas). grados &gt; 0 = hacia atrás. */
+    protected void rectGiradoLocal(ShapeRenderer sr, float pivoteX, float pivoteY,
+                                   float w, float largo, float grados) {
+<span class="nc" id="L294">        rectGiradoLocal(sr, pivoteX, pivoteY, w, 0f, largo, grados);</span>
+<span class="nc" id="L295">    }</span>
+
+    /** Igual, pero el rectángulo empieza a 'desde' px del pivote a lo largo del arma. */
+    protected void rectGiradoLocal(ShapeRenderer sr, float pivoteX, float pivoteY,
+                                   float w, float desde, float largo, float grados) {
+<span class="nc bnc" id="L300" title="All 2 branches missed.">        float px = mirandoDerecha ? x + pivoteX : x + ancho - pivoteX;</span>
+<span class="nc bnc" id="L301" title="All 2 branches missed.">        float rot = mirandoDerecha ? grados : -grados;</span>
+<span class="nc bnc" id="L302" title="All 2 branches missed.">        if (modoContorno) {</span>
+<span class="nc" id="L303">            float g = GROSOR_CONTORNO;</span>
+<span class="nc" id="L304">            w += g * 2f;</span>
+<span class="nc" id="L305">            desde -= g;</span>
+<span class="nc" id="L306">            largo += g * 2f;</span>
+        }
+<span class="nc" id="L308">        sr.rect(px - w / 2f, y + pivoteY + desde, w / 2f, -desde, w, largo, 1f, 1f, rot);</span>
+<span class="nc" id="L309">    }</span>
+
+    /** Triángulo en coordenadas locales (se refleja y se engorda en la pasada de contorno). */
+    protected void trianguloLocal(ShapeRenderer sr, float x1, float y1, float x2, float y2, float x3, float y3) {
+<span class="nc" id="L313">        float ax = mundoX(x1), ay = y + y1;</span>
+<span class="nc" id="L314">        float bx = mundoX(x2), by = y + y2;</span>
+<span class="nc" id="L315">        float cx = mundoX(x3), cy = y + y3;</span>
+<span class="nc bnc" id="L316" title="All 2 branches missed.">        if (modoContorno) {</span>
+<span class="nc" id="L317">            float mx = (ax + bx + cx) / 3f;</span>
+<span class="nc" id="L318">            float my = (ay + by + cy) / 3f;</span>
+<span class="nc" id="L319">            float g = GROSOR_CONTORNO * 1.5f;</span>
+            float d;
+<span class="nc" id="L321">            d = (float) Math.max(1e-3, Math.hypot(ax - mx, ay - my)); ax += (ax - mx) / d * g; ay += (ay - my) / d * g;</span>
+<span class="nc" id="L322">            d = (float) Math.max(1e-3, Math.hypot(bx - mx, by - my)); bx += (bx - mx) / d * g; by += (by - my) / d * g;</span>
+<span class="nc" id="L323">            d = (float) Math.max(1e-3, Math.hypot(cx - mx, cy - my)); cx += (cx - mx) / d * g; cy += (cy - my) / d * g;</span>
+        }
+<span class="nc" id="L325">        sr.triangle(ax, ay, bx, by, cx, cy);</span>
+<span class="nc" id="L326">    }</span>
+
+    /** Punto local -&gt; X del mundo. */
+    protected float mundoX(float lx) {
+<span class="nc bnc" id="L330" title="All 2 branches missed.">        return mirandoDerecha ? x + lx : x + ancho - lx;</span>
+    }
+
+    /**
+     * Color &quot;tal cual&quot; para brillos y detalles. En la pasada de contorno no se ve
+     * (así los brillos translúcidos no se dibujan dos veces).
+     */
+    protected void colorDirecto(ShapeRenderer sr, float r, float g, float b, float a) {
+<span class="nc bnc" id="L338" title="All 2 branches missed.">        sr.setColor(r, g, b, modoContorno ? 0f : a);</span>
+<span class="nc" id="L339">    }</span>
+
+    /** Pone el color (se aclara hacia blanco mientras dura el destello de golpe). */
+    protected void color(ShapeRenderer sr, Color c, float alpha) {
+<span class="nc" id="L343">        colorOscuro(sr, c, 1f, alpha);</span>
+<span class="nc" id="L344">    }</span>
+
+    protected void colorOscuro(ShapeRenderer sr, Color c, float factor, float alpha) {
+<span class="nc bnc" id="L347" title="All 2 branches missed.">        if (modoContorno) {</span>
+<span class="nc" id="L348">            sr.setColor(COLOR_CONTORNO.r, COLOR_CONTORNO.g, COLOR_CONTORNO.b, alpha * Math.min(1f, c.a));</span>
+<span class="nc" id="L349">            return;</span>
+        }
+<span class="nc" id="L351">        tmp.set(c.r * factor, c.g * factor, c.b * factor, c.a * alpha);</span>
+<span class="nc bnc" id="L352" title="All 2 branches missed.">        if (tiempoDestello &gt; 0f) {</span>
+<span class="nc" id="L353">            float k = tiempoDestello / DURACION_DESTELLO;</span>
+<span class="nc" id="L354">            tmp.r += (1f - tmp.r) * k;</span>
+<span class="nc" id="L355">            tmp.g += (1f - tmp.g) * k;</span>
+<span class="nc" id="L356">            tmp.b += (1f - tmp.b) * k;</span>
+        }
+<span class="nc" id="L358">        sr.setColor(tmp);</span>
+<span class="nc" id="L359">    }</span>
+
+    // Getters
+<span class="nc" id="L362">    public float getX() { return x; }</span>
+<span class="nc" id="L363">    public float getY() { return y; }</span>
+<span class="nc" id="L364">    public float getAncho() { return ancho; }</span>
+<span class="nc" id="L365">    public float getAlto() { return alto; }</span>
+<span class="nc" id="L366">    public int getVida() { return vida; }</span>
+<span class="nc" id="L367">    public float getSuelo() { return suelo; }</span>
+<span class="nc" id="L368">    public int getVidaMaxima() { return vidaMaxima; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

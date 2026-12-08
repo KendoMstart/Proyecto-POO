@@ -1,0 +1,476 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Personaje.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Personaje.java</span></div><h1>Personaje.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+
+public class Personaje {
+
+    protected Texture texturaSelector;
+    protected Texture texturaDerecha;
+    protected Texture texturaIzquierda;
+
+    protected float x, y;
+    protected float ancho, alto;
+<span class="nc" id="L18">    protected Color colorTint = Color.WHITE;</span>
+<span class="nc" id="L19">    protected boolean mirandoDerecha = true;</span>
+
+    // Variables para el dash evasivo
+<span class="nc" id="L22">    private boolean dashActivo = false;</span>
+<span class="nc" id="L23">    private float tiempoDash = 0f;</span>
+<span class="nc" id="L24">    private final float duracionDash = 0.15f;</span>
+<span class="nc" id="L25">    private float velocidadDash = 0f;</span>
+
+    // Variables de física y movimiento
+<span class="nc" id="L28">    protected float velocidadX = 0;</span>
+<span class="nc" id="L29">    protected float velocidadY = 0;</span>
+<span class="nc" id="L30">    protected float velocidadCaminar = 350f;</span>
+
+    // Multiplicador utilizado por el sistema adaptativo
+<span class="nc" id="L33">    protected float multiplicadorVelocidad = 1.0f;</span>
+
+<span class="nc" id="L35">    protected float fuerzaSalto = 550f;</span>
+<span class="nc" id="L36">    protected float gravedad = -1200f;</span>
+<span class="nc" id="L37">    protected boolean enSuelo = false;</span>
+
+    // Sistema de stamina
+<span class="nc" id="L40">    protected float stamina = 100f;</span>
+<span class="nc" id="L41">    protected float staminaMaxima = 100f;</span>
+<span class="nc" id="L42">    protected float consumoStamina = 25f;</span>
+<span class="nc" id="L43">    protected float recuperacionStamina = 15f;</span>
+
+    // Velocidad al correr
+<span class="nc" id="L46">    protected float velocidadCorrer = 550f;</span>
+
+    // Potenciador: botas de velocidad
+<span class="nc" id="L49">    protected float velocidadBotas = 750f;</span>
+<span class="nc" id="L50">    protected float duracionBotas = 5f;</span>
+<span class="nc" id="L51">    protected float tiempoBotasRestante = 0f;</span>
+
+    // Potenciador: pluma de doble salto
+<span class="nc" id="L54">    protected float duracionDobleSalto = 10f;</span>
+<span class="nc" id="L55">    protected float tiempoDobleSaltoRestante = 0f;</span>
+<span class="nc" id="L56">    protected boolean segundoSaltoDisponible = false;</span>
+
+    // Escudo protector
+<span class="nc" id="L59">    protected boolean escudoActivo = false;</span>
+
+    // Sistema de vida (3 vidas)
+<span class="nc" id="L62">    protected int vidas = 3;</span>
+<span class="nc" id="L63">    protected int vidasMaximas = 3;</span>
+<span class="nc" id="L64">    protected float tiempoInvulnerable = 0f;</span>
+<span class="nc" id="L65">    protected float duracionInvulnerabilidad = 1.0f;</span>
+
+    // Empuje horizontal al recibir golpes de enemigos (se va frenando solo)
+<span class="nc" id="L68">    protected float empujeX = 0f;</span>
+
+    // Ancho del mapa actual (la cámara sigue al jugador). -1 = ancho de pantalla
+<span class="nc" id="L71">    protected float anchoMundo = -1f;</span>
+
+    public Personaje(
+        float x,
+        float y,
+        float ancho,
+        float alto,
+        String archivoSelector,
+        String archivoDerecha,
+        String archivoIzquierda
+    ) {
+<span class="nc" id="L82">        this(x, y, ancho, alto, archivoSelector, archivoDerecha, archivoIzquierda, Color.WHITE);</span>
+<span class="nc" id="L83">    }</span>
+
+    public Personaje(
+        float x,
+        float y,
+        float ancho,
+        float alto,
+        String archivoSelector,
+        String archivoDerecha,
+        String archivoIzquierda,
+        Color colorTint
+<span class="nc" id="L94">    ) {</span>
+<span class="nc" id="L95">        this.x = x;</span>
+<span class="nc" id="L96">        this.y = y;</span>
+<span class="nc" id="L97">        this.ancho = ancho;</span>
+<span class="nc" id="L98">        this.alto = alto;</span>
+<span class="nc bnc" id="L99" title="All 2 branches missed.">        if (colorTint != null) {</span>
+<span class="nc" id="L100">            this.colorTint = colorTint;</span>
+        }
+
+<span class="nc" id="L103">        this.texturaSelector = cargarTexturaSegura(archivoSelector, this.colorTint);</span>
+<span class="nc" id="L104">        this.texturaDerecha = cargarTexturaSegura(archivoDerecha, this.colorTint);</span>
+<span class="nc" id="L105">        this.texturaIzquierda = cargarTexturaSegura(archivoIzquierda, this.colorTint);</span>
+<span class="nc" id="L106">    }</span>
+
+    public static Texture cargarTexturaSegura(String nombreArchivo, Color colorRespaldo) {
+        try {
+<span class="nc bnc" id="L110" title="All 4 branches missed.">            if (nombreArchivo != null &amp;&amp; Gdx.files.internal(nombreArchivo).exists()) {</span>
+<span class="nc" id="L111">                return new Texture(Gdx.files.internal(nombreArchivo));</span>
+            }
+<span class="nc bnc" id="L113" title="All 2 branches missed.">            if (Gdx.files.internal(&quot;personaje.png&quot;).exists()) {</span>
+<span class="nc" id="L114">                return new Texture(Gdx.files.internal(&quot;personaje.png&quot;));</span>
+            }
+<span class="nc" id="L116">        } catch (Exception ignored) {</span>
+<span class="nc" id="L117">        }</span>
+
+<span class="nc" id="L119">        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        pm.setColor(colorRespaldo != null ? colorRespaldo : Color.WHITE);</span>
+<span class="nc" id="L121">        pm.fill();</span>
+<span class="nc" id="L122">        Texture tex = new Texture(pm);</span>
+<span class="nc" id="L123">        pm.dispose();</span>
+<span class="nc" id="L124">        return tex;</span>
+    }
+
+    public void actualizar(float delta, float alturaPiso) {
+        // Actualizar temporizadores de potenciadores e invulnerabilidad
+<span class="nc bnc" id="L129" title="All 2 branches missed.">        if (tiempoBotasRestante &gt; 0) {</span>
+<span class="nc" id="L130">            tiempoBotasRestante -= delta;</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">            if (tiempoBotasRestante &lt; 0) {</span>
+<span class="nc" id="L132">                tiempoBotasRestante = 0;</span>
+            }
+        }
+
+<span class="nc bnc" id="L136" title="All 2 branches missed.">        if (tiempoDobleSaltoRestante &gt; 0) {</span>
+<span class="nc" id="L137">            tiempoDobleSaltoRestante -= delta;</span>
+<span class="nc bnc" id="L138" title="All 2 branches missed.">            if (tiempoDobleSaltoRestante &lt;= 0) {</span>
+<span class="nc" id="L139">                tiempoDobleSaltoRestante = 0;</span>
+<span class="nc" id="L140">                segundoSaltoDisponible = false;</span>
+            }
+        }
+
+<span class="nc bnc" id="L144" title="All 2 branches missed.">        if (tiempoInvulnerable &gt; 0) {</span>
+<span class="nc" id="L145">            tiempoInvulnerable -= delta;</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">            if (tiempoInvulnerable &lt; 0) {</span>
+<span class="nc" id="L147">                tiempoInvulnerable = 0;</span>
+            }
+        }
+
+        // Movimiento horizontal (A / D)
+<span class="nc" id="L152">        boolean moverIzquierda = Gdx.input.isKeyPressed(Input.Keys.A);</span>
+<span class="nc" id="L153">        boolean moverDerecha = Gdx.input.isKeyPressed(Input.Keys.D);</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">        boolean intentandoCorrer = (Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)</span>
+<span class="nc bnc" id="L155" title="All 6 branches missed.">                || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT))</span>
+                &amp;&amp; (moverIzquierda || moverDerecha);
+
+        // Determinar si el personaje puede correr
+<span class="nc bnc" id="L159" title="All 4 branches missed.">        boolean corriendo = intentandoCorrer &amp;&amp; stamina &gt; 0;</span>
+
+        // Administrar la stamina independientemente de las botas
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (corriendo) {</span>
+<span class="nc" id="L163">            stamina -= consumoStamina * delta;</span>
+        } else {
+<span class="nc" id="L165">            stamina += recuperacionStamina * delta;</span>
+        }
+
+        // Mantener la stamina entre 0 y su valor máximo
+<span class="nc" id="L169">        stamina = Math.max(0, Math.min(stamina, staminaMaxima));</span>
+
+        // Elegir la velocidad según los poderes activos
+        float velocidadActual;
+
+<span class="nc bnc" id="L174" title="All 4 branches missed.">        if (corriendo &amp;&amp; tiempoBotasRestante &gt; 0) {</span>
+<span class="nc" id="L175">            velocidadActual = velocidadBotas;</span>
+<span class="nc bnc" id="L176" title="All 2 branches missed.">        } else if (corriendo) {</span>
+<span class="nc" id="L177">            velocidadActual = velocidadCorrer;</span>
+        } else {
+<span class="nc" id="L179">            velocidadActual = velocidadCaminar;</span>
+        }
+
+        // Aplicar el ajuste de velocidad del sistema adaptativo
+<span class="nc" id="L183">        velocidadActual *= multiplicadorVelocidad;</span>
+
+        // Continuar con el movimiento horizontal
+<span class="nc" id="L186">        velocidadX = 0;</span>
+<span class="nc bnc" id="L187" title="All 4 branches missed.">        if (moverIzquierda &amp;&amp; !moverDerecha) {</span>
+<span class="nc" id="L188">            velocidadX = -velocidadActual;</span>
+<span class="nc" id="L189">            mirandoDerecha = false;</span>
+<span class="nc bnc" id="L190" title="All 4 branches missed.">        } else if (moverDerecha &amp;&amp; !moverIzquierda) {</span>
+<span class="nc" id="L191">            velocidadX = velocidadActual;</span>
+<span class="nc" id="L192">            mirandoDerecha = true;</span>
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        } else if (moverIzquierda) {</span>
+<span class="nc" id="L194">            velocidadX = -velocidadActual;</span>
+<span class="nc" id="L195">            mirandoDerecha = false;</span>
+<span class="nc bnc" id="L196" title="All 2 branches missed.">        } else if (moverDerecha) {</span>
+<span class="nc" id="L197">            velocidadX = velocidadActual;</span>
+<span class="nc" id="L198">            mirandoDerecha = true;</span>
+        }
+
+        // Salto y doble salto (Espacio) 
+<span class="nc bnc" id="L202" title="All 2 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {</span>
+<span class="nc bnc" id="L203" title="All 2 branches missed.">            if (enSuelo) {</span>
+<span class="nc" id="L204">                velocidadY = fuerzaSalto;</span>
+<span class="nc" id="L205">                enSuelo = false;</span>
+<span class="nc bnc" id="L206" title="All 2 branches missed.">                if (tiempoDobleSaltoRestante &gt; 0) {</span>
+<span class="nc" id="L207">                    segundoSaltoDisponible = true;</span>
+                }
+<span class="nc bnc" id="L209" title="All 4 branches missed.">            } else if (tiempoDobleSaltoRestante &gt; 0 &amp;&amp; segundoSaltoDisponible) {</span>
+<span class="nc" id="L210">                velocidadY = fuerzaSalto;</span>
+<span class="nc" id="L211">                segundoSaltoDisponible = false;</span>
+            }
+        }
+
+        // Aplicar gravedad y posición
+<span class="nc" id="L216">        velocidadY += gravedad * delta;</span>
+<span class="nc" id="L217">        x += velocidadX * delta;</span>
+<span class="nc" id="L218">        y += velocidadY * delta;</span>
+
+        // Empuje de los golpes enemigos
+<span class="nc bnc" id="L221" title="All 2 branches missed.">        if (empujeX != 0f) {</span>
+<span class="nc" id="L222">            x += empujeX * delta;</span>
+<span class="nc" id="L223">            empujeX *= Math.max(0f, 1f - 7f * delta);</span>
+<span class="nc bnc" id="L224" title="All 2 branches missed.">            if (Math.abs(empujeX) &lt; 10f) {</span>
+<span class="nc" id="L225">                empujeX = 0f;</span>
+            }
+        }
+
+        // Aplicar movimiento fluido del dash
+<span class="nc bnc" id="L230" title="All 2 branches missed.">        if (dashActivo) {</span>
+
+<span class="nc" id="L232">            float tiempoMovimiento = Math.min(delta, tiempoDash);</span>
+
+<span class="nc" id="L234">            x += velocidadDash * tiempoMovimiento;</span>
+
+<span class="nc" id="L236">            tiempoDash -= tiempoMovimiento;</span>
+
+<span class="nc bnc" id="L238" title="All 2 branches missed.">            if (tiempoDash &lt;= 0f) {</span>
+<span class="nc" id="L239">                dashActivo = false;</span>
+<span class="nc" id="L240">                velocidadDash = 0f;</span>
+            }
+        }
+
+        // Limitar a los bordes del mapa
+<span class="nc" id="L245">        float anchoPantalla = getLimiteDerecho();</span>
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        if (x &lt; 0) {</span>
+<span class="nc" id="L247">            x = 0;</span>
+<span class="nc bnc" id="L248" title="All 2 branches missed.">        } else if (x + ancho &gt; anchoPantalla) {</span>
+<span class="nc" id="L249">            x = anchoPantalla - ancho;</span>
+        }
+
+        // Colisión con el piso
+<span class="nc bnc" id="L253" title="All 2 branches missed.">        if (y &lt;= alturaPiso) {</span>
+<span class="nc" id="L254">            y = alturaPiso;</span>
+<span class="nc" id="L255">            velocidadY = 0;</span>
+<span class="nc" id="L256">            enSuelo = true;</span>
+<span class="nc bnc" id="L257" title="All 2 branches missed.">            if (tiempoDobleSaltoRestante &gt; 0) {</span>
+<span class="nc" id="L258">                segundoSaltoDisponible = true;</span>
+            }
+        } else {
+<span class="nc" id="L261">            enSuelo = false;</span>
+        }
+<span class="nc" id="L263">    }</span>
+
+    public void render(SpriteBatch batch) {
+<span class="nc bnc" id="L266" title="All 2 branches missed.">        Texture spriteActual = mirandoDerecha ? texturaDerecha : texturaIzquierda;</span>
+<span class="nc bnc" id="L267" title="All 2 branches missed.">        float alpha = (tiempoInvulnerable &gt; 0) ? 0.45f : 1f;</span>
+<span class="nc" id="L268">        batch.setColor(colorTint.r, colorTint.g, colorTint.b, alpha);</span>
+<span class="nc" id="L269">        batch.draw(spriteActual, x, y, ancho, alto);</span>
+<span class="nc" id="L270">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L271">    }</span>
+
+    public Texture getTexturaSelector() {
+<span class="nc" id="L274">        return texturaSelector;</span>
+    }
+
+    // Daño y escudo
+    public void recibirDanio() {
+<span class="nc bnc" id="L279" title="All 2 branches missed.">        if (tiempoInvulnerable &gt; 0) {</span>
+<span class="nc" id="L280">            return;</span>
+        }
+<span class="nc bnc" id="L282" title="All 2 branches missed.">        if (bloquearGolpe()) {</span>
+<span class="nc" id="L283">            tiempoInvulnerable = duracionInvulnerabilidad;</span>
+<span class="nc" id="L284">            return;</span>
+        }
+<span class="nc bnc" id="L286" title="All 2 branches missed.">        if (vidas &gt; 0) {</span>
+<span class="nc" id="L287">            vidas--;</span>
+<span class="nc" id="L288">            tiempoInvulnerable = duracionInvulnerabilidad;</span>
+        }
+<span class="nc" id="L290">    }</span>
+
+    public boolean bloquearGolpe() {
+<span class="nc bnc" id="L293" title="All 2 branches missed.">        if (escudoActivo) {</span>
+<span class="nc" id="L294">            escudoActivo = false;</span>
+<span class="nc" id="L295">            return true;</span>
+        }
+<span class="nc" id="L297">        return false;</span>
+    }
+
+    /** Empuja al personaje (golpes de enemigos). vy &gt; 0 lo hace saltar un poco. */
+    public void aplicarEmpuje(float vx, float vy) {
+<span class="nc" id="L302">        empujeX = vx;</span>
+<span class="nc bnc" id="L303" title="All 2 branches missed.">        if (vy &gt; 0f) {</span>
+<span class="nc" id="L304">            velocidadY = vy;</span>
+<span class="nc" id="L305">            enSuelo = false;</span>
+        }
+<span class="nc" id="L307">    }</span>
+
+    public boolean esInvulnerable() {
+<span class="nc bnc" id="L310" title="All 2 branches missed.">        return tiempoInvulnerable &gt; 0f;</span>
+    }
+
+    public boolean estaEnSuelo() {
+<span class="nc" id="L314">        return enSuelo;</span>
+    }
+
+    /** El mapa puede ser más ancho que la pantalla. */
+    public void setAnchoMundo(float anchoMundo) {
+<span class="nc" id="L319">        this.anchoMundo = anchoMundo;</span>
+<span class="nc" id="L320">    }</span>
+
+    private float getLimiteDerecho() {
+<span class="nc bnc" id="L323" title="All 2 branches missed.">        return anchoMundo &gt; 0f ? anchoMundo : Gdx.graphics.getWidth();</span>
+    }
+
+    /** Coloca al personaje en una posición (al cambiar de mapa). */
+    public void colocarEn(float nuevoX, float nuevoY) {
+<span class="nc" id="L328">        x = nuevoX;</span>
+<span class="nc" id="L329">        y = nuevoY;</span>
+<span class="nc" id="L330">        velocidadY = 0f;</span>
+<span class="nc" id="L331">        empujeX = 0f;</span>
+<span class="nc" id="L332">    }</span>
+
+    public boolean estaVivo() {
+<span class="nc bnc" id="L335" title="All 2 branches missed.">        return vidas &gt; 0;</span>
+    }
+
+    // Potenciadores
+    public void agregarStamina(float cantidad) {
+<span class="nc" id="L340">        stamina += cantidad;</span>
+<span class="nc bnc" id="L341" title="All 2 branches missed.">        if (stamina &gt; staminaMaxima) {</span>
+<span class="nc" id="L342">            stamina = staminaMaxima;</span>
+        }
+<span class="nc" id="L344">    }</span>
+
+    public void recuperarStamina(float energiaRecuperada) {
+<span class="nc" id="L347">        agregarStamina(energiaRecuperada);</span>
+<span class="nc" id="L348">    }</span>
+
+    public void activarBotasVelocidad() {
+<span class="nc" id="L351">        tiempoBotasRestante = duracionBotas;</span>
+<span class="nc" id="L352">    }</span>
+
+    public void activarDobleSalto() {
+<span class="nc" id="L355">        tiempoDobleSaltoRestante = duracionDobleSalto;</span>
+<span class="nc" id="L356">        segundoSaltoDisponible = true;</span>
+<span class="nc" id="L357">    }</span>
+
+    public void activarEscudo() {
+<span class="nc" id="L360">        escudoActivo = true;</span>
+<span class="nc" id="L361">    }</span>
+
+    public boolean tieneBotasActivas() {
+<span class="nc bnc" id="L364" title="All 2 branches missed.">        return tiempoBotasRestante &gt; 0;</span>
+    }
+
+    public float getTiempoBotasRestante() {
+<span class="nc" id="L368">        return tiempoBotasRestante;</span>
+    }
+
+    public boolean tieneDobleSaltoActivo() {
+<span class="nc bnc" id="L372" title="All 2 branches missed.">        return tiempoDobleSaltoRestante &gt; 0;</span>
+    }
+
+    public float getTiempoDobleSaltoRestante() {
+<span class="nc" id="L376">        return tiempoDobleSaltoRestante;</span>
+    }
+
+    public boolean tieneEscudoActivo() {
+<span class="nc" id="L380">        return escudoActivo;</span>
+    }
+
+    // Indica hacia dónde mira el personaje
+    public boolean estaMirandoDerecha() {
+<span class="nc" id="L385">        return mirandoDerecha;</span>
+    }
+    
+    // Getters básicos
+    public float getX() {
+<span class="nc" id="L390">        return x;</span>
+    }
+    
+    // Desplazar al personaje sin salir de la pantalla
+    public void desplazarHorizontalmente(float destinoX) {
+<span class="nc" id="L395">        float limiteDerecho = getLimiteDerecho() - ancho;</span>
+
+<span class="nc" id="L397">        x = Math.max(0f, Math.min(destinoX, limiteDerecho));</span>
+<span class="nc" id="L398">    }</span>
+
+    // Dash fluido hacia la dirección del personaje
+    public void iniciarDash() {
+<span class="nc" id="L402">        dashActivo = true;</span>
+<span class="nc" id="L403">        tiempoDash = duracionDash;</span>
+
+<span class="nc" id="L405">        float distancia = 120f;</span>
+
+<span class="nc bnc" id="L407" title="All 2 branches missed.">        if (mirandoDerecha) {</span>
+<span class="nc" id="L408">            velocidadDash = distancia / duracionDash;</span>
+        } else {
+<span class="nc" id="L410">            velocidadDash = -distancia / duracionDash;</span>
+        }
+<span class="nc" id="L412">    }</span>
+
+    public float getY() {
+<span class="nc" id="L415">        return y;</span>
+    }
+
+    public float getAncho() {
+<span class="nc" id="L419">        return ancho;</span>
+    }
+
+    public float getAlto() {
+<span class="nc" id="L423">        return alto;</span>
+    }
+
+    // Permitir que el sistema adaptativo ajuste la velocidad
+    public void setMultiplicadorVelocidad(float multiplicador) {
+        // Evitar valores negativos o una velocidad igual a cero
+<span class="nc" id="L429">        this.multiplicadorVelocidad = Math.max(0.5f, Math.min(multiplicador, 1.5f));</span>
+<span class="nc" id="L430">    }</span>
+    
+    // Consultar el multiplicador de velocidad actual
+    public float getMultiplicadorVelocidad() {
+<span class="nc" id="L434">        return multiplicadorVelocidad;</span>
+    }
+
+    public float getStamina() {
+<span class="nc" id="L438">        return stamina;</span>
+    }
+
+    public float getStaminaMaxima() {
+<span class="nc" id="L442">        return staminaMaxima;</span>
+    }
+
+    public int getVidas() {
+<span class="nc" id="L446">        return vidas;</span>
+    }
+
+    public int getVidasMaximas() {
+<span class="nc" id="L450">        return vidasMaximas;</span>
+    }
+
+    // Recuperar una vida sin superar el máximo permitido
+    public void recuperarVida() {
+<span class="nc bnc" id="L455" title="All 2 branches missed.">        if (vidas &lt; vidasMaximas) {</span>
+<span class="nc" id="L456">            vidas++;</span>
+        }
+<span class="nc" id="L458">    }</span>
+
+    public Color getColorTint() {
+<span class="nc" id="L461">        return colorTint;</span>
+    }
+
+    public void dispose() {
+<span class="nc bnc" id="L465" title="All 2 branches missed.">        if (texturaSelector != null) {</span>
+<span class="nc" id="L466">            texturaSelector.dispose();</span>
+        }
+<span class="nc bnc" id="L468" title="All 4 branches missed.">        if (texturaDerecha != null &amp;&amp; texturaDerecha != texturaSelector) {</span>
+<span class="nc" id="L469">            texturaDerecha.dispose();</span>
+        }
+<span class="nc bnc" id="L471" title="All 6 branches missed.">        if (texturaIzquierda != null &amp;&amp; texturaIzquierda != texturaSelector &amp;&amp; texturaIzquierda != texturaDerecha) {</span>
+<span class="nc" id="L472">            texturaIzquierda.dispose();</span>
+        }
+<span class="nc" id="L474">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

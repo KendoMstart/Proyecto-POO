@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Combate.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Combate.java</span></div><h1>Combate.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lo que los enemigos necesitan del mundo durante un cuadro: dónde dejar
+ * sus proyectiles, los efectos visuales, el tamaño de la pantalla y la forma
+ * común de herir al jugador.
+ */
+public class Combate {
+
+<span class="nc" id="L14">    private static final Color ROJO = Color.valueOf(&quot;ff4d4d&quot;);</span>
+<span class="nc" id="L15">    private static final Color AZUL = Color.valueOf(&quot;7fb2ff&quot;);</span>
+
+<span class="nc" id="L17">    public final List&lt;ProyectilEnemigo&gt; proyectiles = new ArrayList&lt;&gt;();</span>
+    /** Enemigos que aparecen durante la pelea (los siervos que invoca el jefe). */
+<span class="nc" id="L19">    public final List&lt;Enemigo&gt; enemigosNuevos = new ArrayList&lt;&gt;();</span>
+    public final Efectos efectos;
+    public float anchoPantalla;
+    public float altoPantalla;
+    public float alturaPiso;
+
+    // Centro del jugador (para los orbes que lo persiguen)
+    public float jugadorX, jugadorY;
+
+    // Parte visible del mapa (para no oír enemigos que están fuera de la pantalla)
+<span class="nc" id="L29">    public float camX = 0f;</span>
+<span class="nc" id="L30">    public float anchoVista = 99999f;</span>
+
+    /** Reproduce un sonido solo si ocurre cerca de lo que se ve. */
+    public void sonar(String nombre, float x, float volumen) {
+<span class="nc bnc" id="L34" title="All 4 branches missed.">        if (x &gt;= camX - 150f &amp;&amp; x &lt;= camX + anchoVista + 150f) {</span>
+<span class="nc" id="L35">            Sonido.reproducir(nombre, volumen, true);</span>
+        }
+<span class="nc" id="L37">    }</span>
+
+<span class="nc" id="L39">    public Combate(Efectos efectos) {</span>
+<span class="nc" id="L40">        this.efectos = efectos;</span>
+<span class="nc" id="L41">    }</span>
+
+    /**
+     * Hiere al jugador desde la posición origenX (lo empuja en sentido contrario).
+     * Respeta la invulnerabilidad y el escudo.
+     * @return true si el golpe se aplicó (aunque lo haya bloqueado el escudo)
+     */
+    public boolean herirJugador(Personaje p, float origenX, float fuerzaEmpuje) {
+<span class="nc bnc" id="L49" title="All 4 branches missed.">        if (p.esInvulnerable() || !p.estaVivo()) {</span>
+<span class="nc" id="L50">            return false;</span>
+        }
+<span class="nc" id="L52">        int vidasAntes = p.getVidas();</span>
+<span class="nc" id="L53">        p.recibirDanio();</span>
+
+<span class="nc" id="L55">        float centroX = p.getX() + p.getAncho() / 2f;</span>
+<span class="nc" id="L56">        float centroY = p.getY() + p.getAlto() / 2f;</span>
+<span class="nc bnc" id="L57" title="All 2 branches missed.">        float dir = centroX &gt;= origenX ? 1f : -1f;</span>
+<span class="nc" id="L58">        p.aplicarEmpuje(dir * fuerzaEmpuje, 260f);</span>
+
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        if (p.getVidas() &lt; vidasAntes) {</span>
+<span class="nc" id="L61">            efectos.estallido(centroX, centroY, 18, ROJO, 260f, 6f);</span>
+<span class="nc" id="L62">            efectos.texto(&quot;-1&quot;, centroX, p.getY() + p.getAlto() + 30f, ROJO, 4f);</span>
+<span class="nc" id="L63">            efectos.temblar(7f, 0.25f);</span>
+<span class="nc" id="L64">            efectos.destellar(ROJO, 0.35f);</span>
+<span class="nc" id="L65">            Sonido.reproducir(&quot;herido&quot;, 0.9f, false);</span>
+        } else {
+<span class="nc" id="L67">            efectos.chispas(centroX, centroY, 16, AZUL, 280f);</span>
+<span class="nc" id="L68">            efectos.texto(&quot;¡BLOQUEO!&quot;, centroX, p.getY() + p.getAlto() + 30f, AZUL, 3f);</span>
+<span class="nc" id="L69">            efectos.temblar(3f, 0.12f);</span>
+<span class="nc" id="L70">            Sonido.reproducir(&quot;bloqueo&quot;);</span>
+        }
+<span class="nc" id="L72">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

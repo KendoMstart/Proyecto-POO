@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Sonido.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Sonido.java</span></div><h1>Sonido.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.audio.Music;
+import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Música y efectos de sonido del juego.
+ *
+ * - Efectos: assets/sonidos/NOMBRE.wav (se cargan la primera vez que se usan).
+ * - Música:  assets/musica/NOMBRE.ogg (o .mp3 / .wav).
+ *
+ * Música del jefe: si existe assets/musica/jefe.mp3 (o jefe.ogg / jefe.wav)
+ * se usa ese archivo; si no, suena jefe_respaldo.ogg.
+ *
+ * Si el equipo no tiene audio, todo falla en silencio y el juego sigue.
+ */
+public final class Sonido {
+
+    private Sonido() {}
+
+<span class="nc" id="L26">    private static final Map&lt;String, Sound&gt; efectos = new HashMap&lt;&gt;();</span>
+<span class="nc" id="L27">    private static final Map&lt;String, Long&gt; ultimoUso = new HashMap&lt;&gt;();</span>
+    private static Music musicaActual;
+<span class="nc" id="L29">    private static String nombreMusica = &quot;&quot;;</span>
+<span class="nc" id="L30">    private static boolean audioRoto = false;</span>
+
+<span class="nc" id="L32">    public static float volumenEfectos = 0.7f;</span>
+<span class="nc" id="L33">    public static float volumenMusica = 0.45f;</span>
+<span class="nc" id="L34">    private static boolean silenciado = false;</span>
+
+    // ------------------------------------------------------------------
+    // Efectos
+    // ------------------------------------------------------------------
+    public static void reproducir(String nombre) {
+<span class="nc" id="L40">        reproducir(nombre, 1f, true);</span>
+<span class="nc" id="L41">    }</span>
+
+    /**
+     * @param volumen    0..1 (se multiplica por volumenEfectos)
+     * @param variarTono cambia un poco el tono para que no suene repetitivo
+     */
+    public static void reproducir(String nombre, float volumen, boolean variarTono) {
+<span class="nc bnc" id="L48" title="All 6 branches missed.">        if (silenciado || audioRoto || Gdx.audio == null) {</span>
+<span class="nc" id="L49">            return;</span>
+        }
+        // Evitar que el mismo sonido se dispare muchas veces en el mismo instante
+<span class="nc" id="L52">        long ahora = System.currentTimeMillis();</span>
+<span class="nc" id="L53">        Long antes = ultimoUso.get(nombre);</span>
+<span class="nc bnc" id="L54" title="All 4 branches missed.">        if (antes != null &amp;&amp; ahora - antes &lt; 40) {</span>
+<span class="nc" id="L55">            return;</span>
+        }
+<span class="nc" id="L57">        ultimoUso.put(nombre, ahora);</span>
+
+<span class="nc" id="L59">        Sound s = obtener(nombre);</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        if (s != null) {</span>
+            try {
+<span class="nc bnc" id="L62" title="All 2 branches missed.">                float tono = variarTono ? MathUtils.random(0.92f, 1.08f) : 1f;</span>
+<span class="nc" id="L63">                s.play(volumen * volumenEfectos, tono, 0f);</span>
+<span class="nc" id="L64">            } catch (Exception e) {</span>
+<span class="nc" id="L65">                audioRoto = true;</span>
+<span class="nc" id="L66">            }</span>
+        }
+<span class="nc" id="L68">    }</span>
+
+    private static Sound obtener(String nombre) {
+<span class="nc bnc" id="L71" title="All 2 branches missed.">        if (efectos.containsKey(nombre)) {</span>
+<span class="nc" id="L72">            return efectos.get(nombre);</span>
+        }
+<span class="nc" id="L74">        Sound s = null;</span>
+        try {
+<span class="nc" id="L76">            FileHandle f = Gdx.files.internal(&quot;sonidos/&quot; + nombre + &quot;.wav&quot;);</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">            if (f.exists()) {</span>
+<span class="nc" id="L78">                s = Gdx.audio.newSound(f);</span>
+            } else {
+<span class="nc" id="L80">                System.out.println(&quot;Sonido no encontrado: &quot; + nombre);</span>
+            }
+<span class="nc" id="L82">        } catch (Exception e) {</span>
+<span class="nc" id="L83">            System.out.println(&quot;No se pudo cargar el sonido &quot; + nombre + &quot;: &quot; + e.getMessage());</span>
+<span class="nc" id="L84">        }</span>
+<span class="nc" id="L85">        efectos.put(nombre, s);   // se guarda aunque sea null para no reintentar</span>
+<span class="nc" id="L86">        return s;</span>
+    }
+
+    // ------------------------------------------------------------------
+    // Música
+    // ------------------------------------------------------------------
+    /** Cambia la música (en bucle). Si ya está sonando la misma, no hace nada. */
+    public static void musica(String nombre) {
+<span class="nc" id="L94">        musica(nombre, true);</span>
+<span class="nc" id="L95">    }</span>
+
+    public static void musica(String nombre, boolean enBucle) {
+<span class="nc bnc" id="L98" title="All 4 branches missed.">        if (nombre.equals(nombreMusica) &amp;&amp; musicaActual != null) {</span>
+<span class="nc" id="L99">            return;</span>
+        }
+<span class="nc" id="L101">        detenerMusica();</span>
+<span class="nc" id="L102">        nombreMusica = nombre;</span>
+<span class="nc bnc" id="L103" title="All 4 branches missed.">        if (audioRoto || Gdx.audio == null) {</span>
+<span class="nc" id="L104">            return;</span>
+        }
+<span class="nc" id="L106">        FileHandle archivo = buscarMusica(nombre);</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (archivo == null) {</span>
+<span class="nc" id="L108">            System.out.println(&quot;Música no encontrada: &quot; + nombre);</span>
+<span class="nc" id="L109">            return;</span>
+        }
+        try {
+<span class="nc" id="L112">            musicaActual = Gdx.audio.newMusic(archivo);</span>
+<span class="nc" id="L113">            musicaActual.setLooping(enBucle);</span>
+<span class="nc bnc" id="L114" title="All 2 branches missed.">            musicaActual.setVolume(silenciado ? 0f : volumenMusica);</span>
+<span class="nc" id="L115">            musicaActual.play();</span>
+<span class="nc" id="L116">            System.out.println(&quot;Música: &quot; + archivo.name());</span>
+<span class="nc" id="L117">        } catch (Exception e) {</span>
+<span class="nc" id="L118">            System.out.println(&quot;No se pudo reproducir &quot; + archivo.name() + &quot;: &quot; + e.getMessage());</span>
+<span class="nc" id="L119">            musicaActual = null;</span>
+<span class="nc" id="L120">        }</span>
+<span class="nc" id="L121">    }</span>
+
+    private static FileHandle buscarMusica(String nombre) {
+<span class="nc" id="L124">        String[] extensiones = {&quot;.mp3&quot;, &quot;.ogg&quot;, &quot;.wav&quot;};</span>
+<span class="nc bnc" id="L125" title="All 2 branches missed.">        for (String ext : extensiones) {</span>
+<span class="nc" id="L126">            FileHandle f = Gdx.files.internal(&quot;musica/&quot; + nombre + ext);</span>
+<span class="nc bnc" id="L127" title="All 2 branches missed.">            if (f.exists()) {</span>
+<span class="nc" id="L128">                return f;</span>
+            }
+        }
+        // Respaldo generado (por ejemplo jefe_respaldo.ogg)
+<span class="nc bnc" id="L132" title="All 2 branches missed.">        for (String ext : extensiones) {</span>
+<span class="nc" id="L133">            FileHandle f = Gdx.files.internal(&quot;musica/&quot; + nombre + &quot;_respaldo&quot; + ext);</span>
+<span class="nc bnc" id="L134" title="All 2 branches missed.">            if (f.exists()) {</span>
+<span class="nc" id="L135">                return f;</span>
+            }
+        }
+<span class="nc" id="L138">        return null;</span>
+    }
+
+    public static void detenerMusica() {
+<span class="nc bnc" id="L142" title="All 2 branches missed.">        if (musicaActual != null) {</span>
+            try {
+<span class="nc" id="L144">                musicaActual.stop();</span>
+<span class="nc" id="L145">                musicaActual.dispose();</span>
+<span class="nc" id="L146">            } catch (Exception ignored) {</span>
+<span class="nc" id="L147">            }</span>
+<span class="nc" id="L148">            musicaActual = null;</span>
+        }
+<span class="nc" id="L150">        nombreMusica = &quot;&quot;;</span>
+<span class="nc" id="L151">    }</span>
+
+    /** Baja la música (por ejemplo en la pausa). */
+    public static void atenuarMusica(boolean atenuar) {
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        if (musicaActual != null) {</span>
+<span class="nc bnc" id="L156" title="All 4 branches missed.">            musicaActual.setVolume(silenciado ? 0f : (atenuar ? volumenMusica * 0.35f : volumenMusica));</span>
+        }
+<span class="nc" id="L158">    }</span>
+
+    /** Activa o desactiva todo el sonido (tecla N). */
+    public static void alternarSilencio() {
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        silenciado = !silenciado;</span>
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        if (musicaActual != null) {</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">            musicaActual.setVolume(silenciado ? 0f : volumenMusica);</span>
+        }
+<span class="nc" id="L166">    }</span>
+
+    public static boolean estaSilenciado() {
+<span class="nc" id="L169">        return silenciado;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

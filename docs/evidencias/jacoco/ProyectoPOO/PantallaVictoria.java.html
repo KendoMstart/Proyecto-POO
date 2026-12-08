@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PantallaVictoria.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">PantallaVictoria.java</span></div><h1>PantallaVictoria.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/** Pantalla final tras derrotar al Rey Sombrío, con un resumen de la partida. */
+public class PantallaVictoria implements Screen {
+
+    private final Main juego;
+    private final int personajeSeleccionado;
+    private final int enemigosDerrotados;
+    private final int daniosRecibidos;
+    private final float tiempo;
+
+    private final SpriteBatch batch;
+    private final ShapeRenderer shapes;
+    private final Texture retrato;
+    private final BotonPixel[] botones;
+<span class="nc" id="L26">    private int opcion = 0;</span>
+<span class="nc" id="L27">    private float reloj = 0f;</span>
+<span class="nc" id="L28">    private boolean saliendo = false;</span>
+
+<span class="nc" id="L30">    private static final String[] COLORES_CONFETI = {&quot;ffd54f&quot;, &quot;ff6b9a&quot;, &quot;5fe3ff&quot;, &quot;7dff6a&quot;, &quot;b388ff&quot;, &quot;ffffff&quot;};</span>
+
+    public PantallaVictoria(Main juego, int personajeSeleccionado, int enemigosDerrotados,
+<span class="nc" id="L33">                            int daniosRecibidos, float tiempo) {</span>
+<span class="nc" id="L34">        this.juego = juego;</span>
+<span class="nc" id="L35">        this.personajeSeleccionado = personajeSeleccionado;</span>
+<span class="nc" id="L36">        this.enemigosDerrotados = enemigosDerrotados;</span>
+<span class="nc" id="L37">        this.daniosRecibidos = daniosRecibidos;</span>
+<span class="nc" id="L38">        this.tiempo = tiempo;</span>
+<span class="nc" id="L39">        this.batch = new SpriteBatch();</span>
+<span class="nc" id="L40">        this.shapes = new ShapeRenderer();</span>
+<span class="nc" id="L41">        Gdx.input.setInputProcessor(null);</span>
+<span class="nc" id="L42">        Sonido.musica(&quot;menu&quot;);</span>
+
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        String sprite = personajeSeleccionado == 2 ? PRS2.SPRITE_SELECTOR</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">            : personajeSeleccionado == 3 ? PRS3.SPRITE_SELECTOR : PRS1.SPRITE_SELECTOR;</span>
+<span class="nc" id="L46">        retrato = Personaje.cargarTexturaSegura(sprite, Color.WHITE);</span>
+
+<span class="nc" id="L48">        botones = new BotonPixel[] {</span>
+<span class="nc" id="L49">            new BotonPixel(&quot;JUGAR DE NUEVO&quot;, 340f, 60f, Color.valueOf(&quot;2ecc71&quot;)),</span>
+<span class="nc" id="L50">            new BotonPixel(&quot;MENÚ PRINCIPAL&quot;, 340f, 60f, Color.valueOf(&quot;f39c12&quot;)),</span>
+<span class="nc" id="L51">            new BotonPixel(&quot;SALIR&quot;, 340f, 60f, Color.valueOf(&quot;e74c3c&quot;))</span>
+        };
+<span class="nc" id="L53">    }</span>
+
+    @Override
+    public void render(float delta) {
+<span class="nc" id="L57">        reloj += delta;</span>
+<span class="nc" id="L58">        float w = Gdx.graphics.getWidth();</span>
+<span class="nc" id="L59">        float h = Gdx.graphics.getHeight();</span>
+
+<span class="nc bnc" id="L61" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc" id="L62">            botones[i].ubicar((w - botones[i].getAncho()) / 2f, h * 0.30f - i * 76f);</span>
+<span class="nc bnc" id="L63" title="All 2 branches missed.">            if (botones[i].mouseEncima()) {</span>
+<span class="nc" id="L64">                opcion = i;</span>
+            }
+<span class="nc bnc" id="L66" title="All 2 branches missed.">            if (botones[i].clicado()) {</span>
+<span class="nc" id="L67">                ejecutar(i);</span>
+<span class="nc" id="L68">                return;</span>
+            }
+        }
+<span class="nc bnc" id="L71" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.UP) || Gdx.input.isKeyJustPressed(Input.Keys.W)) {</span>
+<span class="nc" id="L72">            opcion = (opcion + 2) % 3;</span>
+        }
+<span class="nc bnc" id="L74" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.DOWN) || Gdx.input.isKeyJustPressed(Input.Keys.S)) {</span>
+<span class="nc" id="L75">            opcion = (opcion + 1) % 3;</span>
+        }
+<span class="nc bnc" id="L77" title="All 4 branches missed.">        if (Gdx.input.isKeyJustPressed(Input.Keys.ENTER) || Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {</span>
+<span class="nc" id="L78">            ejecutar(opcion);</span>
+<span class="nc" id="L79">            return;</span>
+        }
+
+<span class="nc" id="L82">        Gdx.gl.glClearColor(0.05f, 0.04f, 0.1f, 1f);</span>
+<span class="nc" id="L83">        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);</span>
+<span class="nc" id="L84">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L85">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L86">        shapes.getProjectionMatrix().setToOrtho2D(0, 0, w, h);</span>
+<span class="nc" id="L87">        batch.getProjectionMatrix().setToOrtho2D(0, 0, w, h);</span>
+
+<span class="nc" id="L89">        float cx = w / 2f;</span>
+<span class="nc" id="L90">        float cy = h * 0.62f;</span>
+
+<span class="nc" id="L92">        shapes.begin(ShapeRenderer.ShapeType.Filled);</span>
+<span class="nc" id="L93">        Recursos.degradado(shapes, 0, 0, w, h, Color.valueOf(&quot;1a1030&quot;), Color.valueOf(&quot;3a2a10&quot;));</span>
+        // Rayos de luz que giran
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        for (int i = 0; i &lt; 16; i++) {</span>
+<span class="nc" id="L96">            float a0 = reloj * 10f + i * 22.5f;</span>
+<span class="nc" id="L97">            float a1 = a0 + 9f;</span>
+<span class="nc" id="L98">            float r = Math.max(w, h);</span>
+<span class="nc" id="L99">            shapes.setColor(1f, 0.85f, 0.4f, 0.07f);</span>
+<span class="nc" id="L100">            shapes.triangle(cx, cy, cx + MathUtils.cosDeg(a0) * r, cy + MathUtils.sinDeg(a0) * r,</span>
+<span class="nc" id="L101">                cx + MathUtils.cosDeg(a1) * r, cy + MathUtils.sinDeg(a1) * r);</span>
+        }
+        // Confeti
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        for (int i = 0; i &lt; 90; i++) {</span>
+<span class="nc" id="L105">            float vel = 0.05f + (i % 7) * 0.012f;</span>
+<span class="nc" id="L106">            float y = h - ((i * 0.0917f + reloj * vel) % 1f) * (h + 40f);</span>
+<span class="nc" id="L107">            float x = w * ((i * 0.0613f) % 1f) + MathUtils.sin(reloj * 2f + i) * 30f;</span>
+<span class="nc" id="L108">            shapes.setColor(Color.valueOf(COLORES_CONFETI[i % COLORES_CONFETI.length]));</span>
+<span class="nc" id="L109">            float giro = Math.abs(MathUtils.sin(reloj * 5f + i)) * 8f + 2f;</span>
+<span class="nc" id="L110">            shapes.rect(x, y, giro, 8f);</span>
+        }
+        // Pedestal
+<span class="nc" id="L113">        shapes.setColor(Color.valueOf(&quot;c9a227&quot;));</span>
+<span class="nc" id="L114">        shapes.rect(cx - 90f, cy - 100f, 180f, 20f);</span>
+<span class="nc" id="L115">        shapes.setColor(Color.valueOf(&quot;8a6d14&quot;));</span>
+<span class="nc" id="L116">        shapes.rect(cx - 80f, cy - 130f, 160f, 30f);</span>
+        // Panel de estadísticas
+<span class="nc" id="L118">        Recursos.panel(shapes, cx - 300f, h * 0.30f + 80f, 600f, 64f, 4f,</span>
+<span class="nc" id="L119">            new Color(0.06f, 0.05f, 0.1f, 0.8f), Color.valueOf(&quot;ffd54f&quot;));</span>
+<span class="nc bnc" id="L120" title="All 2 branches missed.">        for (int i = 0; i &lt; botones.length; i++) {</span>
+<span class="nc bnc" id="L121" title="All 2 branches missed.">            botones[i].dibujar(shapes, i == opcion, delta);</span>
+        }
+<span class="nc" id="L123">        shapes.end();</span>
+
+<span class="nc" id="L125">        batch.begin();</span>
+<span class="nc" id="L126">        float salto = Math.abs(MathUtils.sin(reloj * 4f)) * 18f;</span>
+<span class="nc" id="L127">        batch.setColor(1f, 0.9f, 0.5f, 0.6f);</span>
+<span class="nc" id="L128">        batch.draw(Recursos.brillo(), cx - 130f, cy - 100f, 260f, 260f);</span>
+<span class="nc" id="L129">        batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L130">        batch.draw(retrato, cx - 80f, cy - 80f + salto, 160f, 160f);</span>
+<span class="nc" id="L131">        Recursos.textoCentrado(batch, &quot;¡VICTORIA!&quot;, cx, h - 50f, 10f, Color.valueOf(&quot;ffd54f&quot;));</span>
+<span class="nc" id="L132">        Recursos.textoCentrado(batch, &quot;EL REINO ESTÁ A SALVO&quot;, cx, h - 150f, 3f, Color.WHITE);</span>
+
+<span class="nc" id="L134">        int minutos = (int) (tiempo / 60f);</span>
+<span class="nc" id="L135">        int segundos = (int) (tiempo % 60f);</span>
+<span class="nc" id="L136">        String stats = &quot;ENEMIGOS: &quot; + enemigosDerrotados</span>
+            + &quot;     GOLPES RECIBIDOS: &quot; + daniosRecibidos
+<span class="nc bnc" id="L138" title="All 2 branches missed.">            + &quot;     TIEMPO: &quot; + minutos + &quot;:&quot; + (segundos &lt; 10 ? &quot;0&quot; : &quot;&quot;) + segundos;</span>
+<span class="nc" id="L139">        Recursos.textoCentrado(batch, stats, cx, h * 0.30f + 80f + 42f, 2f, Color.WHITE);</span>
+<span class="nc bnc" id="L140" title="All 2 branches missed.">        for (BotonPixel b : botones) {</span>
+<span class="nc" id="L141">            b.dibujarTexto(batch);</span>
+        }
+<span class="nc" id="L143">        batch.end();</span>
+<span class="nc" id="L144">    }</span>
+
+    private void ejecutar(int i) {
+<span class="nc" id="L147">        saliendo = true;</span>
+<span class="nc" id="L148">        Sonido.reproducir(&quot;menu_aceptar&quot;, 1f, false);</span>
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        if (i == 0) {</span>
+<span class="nc bnc" id="L150" title="All 2 branches missed.">            Personaje p = personajeSeleccionado == 2 ? new PRS2(150f, 100f, 48f, 64f)</span>
+<span class="nc bnc" id="L151" title="All 2 branches missed.">                : personajeSeleccionado == 3 ? new PRS3(150f, 100f, 48f, 64f)</span>
+<span class="nc" id="L152">                : new PRS1(150f, 100f, 48f, 64f);</span>
+<span class="nc" id="L153">            juego.setScreen(new PantallaJuego(juego, new EscenarioPradera(), p));</span>
+<span class="nc" id="L154">            dispose();</span>
+<span class="nc bnc" id="L155" title="All 2 branches missed.">        } else if (i == 1) {</span>
+<span class="nc" id="L156">            juego.setScreen(new Menus(juego));</span>
+<span class="nc" id="L157">            dispose();</span>
+        } else {
+<span class="nc" id="L159">            Gdx.app.exit();</span>
+        }
+<span class="nc" id="L161">    }</span>
+
+<span class="nc" id="L163">    @Override public void show() {}</span>
+<span class="nc" id="L164">    @Override public void resize(int width, int height) {}</span>
+<span class="nc" id="L165">    @Override public void pause() {}</span>
+<span class="nc" id="L166">    @Override public void resume() {}</span>
+<span class="nc" id="L167">    @Override public void hide() {}</span>
+
+    @Override
+    public void dispose() {
+<span class="nc" id="L171">        batch.dispose();</span>
+<span class="nc" id="L172">        shapes.dispose();</span>
+<span class="nc" id="L173">        retrato.dispose();</span>
+<span class="nc" id="L174">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

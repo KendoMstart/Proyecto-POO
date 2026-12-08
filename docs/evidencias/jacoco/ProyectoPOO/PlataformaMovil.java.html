@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PlataformaMovil.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">PlataformaMovil.java</span></div><h1>PlataformaMovil.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Plataforma que se mueve de lado a lado o de arriba a abajo y lleva al
+ * jugador encima. Sirve para cruzar fosos grandes (parkour obligatorio).
+ */
+public class PlataformaMovil extends Plataforma {
+
+    private final float rangoX;
+    private final float rangoY;
+    private final float periodo;
+    private float fase;
+    private float offX, offY;
+    private float dX, dY;
+<span class="nc" id="L18">    private boolean jugadorEncima = false;</span>
+
+    /**
+     * @param rangoX  cuántos píxeles se aleja a cada lado (0 = no se mueve en X)
+     * @param rangoY  cuántos píxeles sube y baja (0 = no se mueve en Y)
+     * @param periodo segundos que tarda una ida y vuelta
+     */
+    public PlataformaMovil(float fraccionX, float alturaSuperficie, float ancho, Estilo estilo,
+                           float rangoX, float rangoY, float periodo) {
+<span class="nc" id="L27">        super(fraccionX, alturaSuperficie, ancho, estilo);</span>
+<span class="nc" id="L28">        this.rangoX = rangoX;</span>
+<span class="nc" id="L29">        this.rangoY = rangoY;</span>
+<span class="nc" id="L30">        this.periodo = periodo;</span>
+<span class="nc" id="L31">    }</span>
+
+    @Override
+    public void actualizar(float delta) {
+<span class="nc" id="L35">        fase += delta;</span>
+<span class="nc" id="L36">        float ang = MathUtils.PI2 * fase / periodo;</span>
+<span class="nc" id="L37">        float nx = MathUtils.sin(ang) * rangoX;</span>
+<span class="nc" id="L38">        float ny = MathUtils.sin(ang) * rangoY;</span>
+<span class="nc" id="L39">        dX = nx - offX;</span>
+<span class="nc" id="L40">        dY = ny - offY;</span>
+<span class="nc" id="L41">        offX = nx;</span>
+<span class="nc" id="L42">        offY = ny;</span>
+<span class="nc" id="L43">    }</span>
+
+    @Override
+    public float getX(float anchoPantalla) {
+<span class="nc" id="L47">        return super.getX(anchoPantalla) + offX;</span>
+    }
+
+    @Override
+    public float getY() {
+<span class="nc" id="L52">        return super.getY() + offY;</span>
+    }
+
+    @Override
+    public void alColisionar(Personaje p, float w, float xAnterior, float yAnterior) {
+<span class="nc" id="L57">        float x = getX(w);</span>
+<span class="nc" id="L58">        float techo = getY() + alto;</span>
+<span class="nc bnc" id="L59" title="All 4 branches missed.">        boolean encimaEnX = p.x + p.ancho &gt; x &amp;&amp; p.x &lt; x + ancho;</span>
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        boolean cayendo = p.velocidadY &lt;= 0f;</span>
+<span class="nc bnc" id="L61" title="All 2 branches missed.">        boolean veniaDeArriba = yAnterior &gt;= techo - Math.abs(dY) - TOLERANCIA - 2f;</span>
+        // Si ya estaba encima, se pega aunque la plataforma baje más rápido que la gravedad
+<span class="nc bnc" id="L63" title="All 8 branches missed.">        boolean pegado = jugadorEncima &amp;&amp; cayendo &amp;&amp; p.y &lt;= techo + 12f &amp;&amp; p.y &gt;= techo - 12f;</span>
+
+<span class="nc bnc" id="L65" title="All 10 branches missed.">        if (encimaEnX &amp;&amp; cayendo &amp;&amp; ((veniaDeArriba &amp;&amp; p.y &lt;= techo) || pegado)) {</span>
+<span class="nc" id="L66">            p.y = techo;</span>
+<span class="nc" id="L67">            p.velocidadY = 0f;</span>
+<span class="nc" id="L68">            p.enSuelo = true;</span>
+<span class="nc" id="L69">            p.x += dX;                       // la plataforma lo lleva</span>
+<span class="nc bnc" id="L70" title="All 2 branches missed.">            if (p.tiempoDobleSaltoRestante &gt; 0f) {</span>
+<span class="nc" id="L71">                p.segundoSaltoDisponible = true;</span>
+            }
+<span class="nc" id="L73">            jugadorEncima = true;</span>
+        } else {
+<span class="nc" id="L75">            jugadorEncima = false;</span>
+        }
+<span class="nc" id="L77">    }</span>
+
+    @Override
+    public void dibujar(ShapeRenderer sr, float w) {
+        // Guía del recorrido (puntos tenues)
+<span class="nc" id="L82">        float baseX = super.getX(w);</span>
+<span class="nc" id="L83">        float baseY = super.getY() + alto / 2f;</span>
+<span class="nc" id="L84">        sr.setColor(1f, 1f, 1f, 0.18f);</span>
+<span class="nc bnc" id="L85" title="All 2 branches missed.">        for (int i = -4; i &lt;= 4; i++) {</span>
+<span class="nc" id="L86">            float k = i / 4f;</span>
+<span class="nc" id="L87">            sr.rect(baseX + ancho / 2f + k * rangoX - 2f, baseY + k * rangoY - 2f, 4f, 4f);</span>
+        }
+<span class="nc" id="L89">        super.dibujar(sr, w);</span>
+        // Engranaje / runa central para que se note que se mueve
+<span class="nc" id="L91">        float x = getX(w);</span>
+<span class="nc" id="L92">        float y = getY();</span>
+<span class="nc" id="L93">        sr.setColor(1f, 0.85f, 0.3f, 0.9f);</span>
+<span class="nc" id="L94">        sr.rect(x + ancho / 2f - 6f, y + 4f, 12f, 4f);</span>
+<span class="nc" id="L95">        sr.rect(x + ancho / 2f - 2f, y, 4f, 12f);</span>
+<span class="nc" id="L96">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

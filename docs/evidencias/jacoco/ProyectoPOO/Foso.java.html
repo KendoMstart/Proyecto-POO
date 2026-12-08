@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Foso.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Foso.java</span></div><h1>Foso.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+/**
+ * Foso sin fondo: un hueco en el suelo. Si el jugador cae, pierde una vida
+ * y reaparece en el último lugar seguro (lo controla PantallaJuego).
+ * Obliga a usar las plataformas para cruzar.
+ *
+ * Mientras el jugador está dentro del foso no puede &quot;trepar&quot; por las paredes:
+ * se le mantiene entre los dos bordes.
+ */
+public class Foso extends ElementoMapa {
+
+    private final Color borde;
+    private final Color fondo;
+<span class="nc" id="L18">    private final Color tmp = new Color();</span>
+
+    /** @param ancho en píxeles (no depende de la resolución, para que el salto sea siempre igual de difícil) */
+    public Foso(float fraccionX, float ancho, Color borde, Color fondo) {
+<span class="nc" id="L22">        super(fraccionX, 0f, ancho, 0f);</span>
+<span class="nc" id="L23">        this.borde = borde;</span>
+<span class="nc" id="L24">        this.fondo = fondo;</span>
+<span class="nc" id="L25">    }</span>
+
+    /** ¿La coordenada x del mapa está sobre el hueco? */
+    public boolean contiene(float xMundo, float anchoMundo) {
+<span class="nc" id="L29">        float fx = getX(anchoMundo);</span>
+<span class="nc bnc" id="L30" title="All 4 branches missed.">        return xMundo &gt; fx &amp;&amp; xMundo &lt; fx + ancho;</span>
+    }
+
+    public float getInicio(float anchoMundo) {
+<span class="nc" id="L34">        return getX(anchoMundo);</span>
+    }
+
+    public float getFin(float anchoMundo) {
+<span class="nc" id="L38">        return getX(anchoMundo) + ancho;</span>
+    }
+
+    @Override
+    public void alColisionar(Personaje p, float w, float xAnterior, float yAnterior) {
+<span class="nc" id="L43">        float fx = getX(w);</span>
+<span class="nc bnc" id="L44" title="All 6 branches missed.">        boolean dentro = p.y &lt; alturaPiso - 2f &amp;&amp; p.x + p.ancho &gt; fx &amp;&amp; p.x &lt; fx + ancho;</span>
+<span class="nc bnc" id="L45" title="All 2 branches missed.">        if (dentro) {</span>
+<span class="nc bnc" id="L46" title="All 2 branches missed.">            if (p.x &lt; fx) {</span>
+<span class="nc" id="L47">                p.x = fx;</span>
+            }
+<span class="nc bnc" id="L49" title="All 2 branches missed.">            if (p.x + p.ancho &gt; fx + ancho) {</span>
+<span class="nc" id="L50">                p.x = fx + ancho - p.ancho;</span>
+            }
+        }
+<span class="nc" id="L53">    }</span>
+
+    @Override
+    public void dibujar(ShapeRenderer sr, float w) {
+<span class="nc" id="L57">        float x = getX(w);</span>
+<span class="nc" id="L58">        float alto = alturaPiso;</span>
+        // Hueco: oscuro arriba, negro abajo
+<span class="nc" id="L60">        tmp.set(fondo);</span>
+<span class="nc" id="L61">        sr.rect(x, 0, ancho, alto, Color.BLACK, Color.BLACK, tmp, tmp);</span>
+        // Paredes de roca con bordes irregulares
+<span class="nc" id="L63">        tmp.set(borde).mul(0.55f, 0.55f, 0.55f, 1f);</span>
+<span class="nc" id="L64">        sr.setColor(tmp);</span>
+<span class="nc bnc" id="L65" title="All 2 branches missed.">        for (int i = 0; i &lt; 6; i++) {</span>
+<span class="nc" id="L66">            float yy = alto - 16f - i * 16f;</span>
+<span class="nc" id="L67">            float salienteIzq = 6f + ((i * 7) % 3) * 5f;</span>
+<span class="nc" id="L68">            float salienteDer = 6f + ((i * 5 + 1) % 3) * 5f;</span>
+<span class="nc" id="L69">            sr.rect(x, yy, salienteIzq, 16f);</span>
+<span class="nc" id="L70">            sr.rect(x + ancho - salienteDer, yy, salienteDer, 16f);</span>
+        }
+        // Labio del borde (pasto, arena o piedra) que sobresale un poco
+<span class="nc" id="L73">        sr.setColor(borde);</span>
+<span class="nc" id="L74">        sr.rect(x - 4f, alto - 8f, 16f, 8f);</span>
+<span class="nc" id="L75">        sr.rect(x + ancho - 12f, alto - 8f, 16f, 8f);</span>
+        // Raíces / estalactitas colgando
+<span class="nc" id="L77">        tmp.set(borde).mul(0.7f, 0.7f, 0.7f, 1f);</span>
+<span class="nc" id="L78">        sr.setColor(tmp);</span>
+<span class="nc" id="L79">        sr.triangle(x + 2f, alto - 8f, x + 12f, alto - 8f, x + 6f, alto - 30f);</span>
+<span class="nc" id="L80">        sr.triangle(x + ancho - 12f, alto - 8f, x + ancho - 2f, alto - 8f, x + ancho - 6f, alto - 26f);</span>
+        // Aviso: neblina oscura que sube
+<span class="nc" id="L82">        sr.setColor(0f, 0f, 0f, 0.35f);</span>
+<span class="nc" id="L83">        sr.rect(x, 0, ancho, alto * 0.5f);</span>
+<span class="nc" id="L84">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

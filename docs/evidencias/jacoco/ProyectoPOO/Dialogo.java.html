@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Dialogo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">Dialogo.java</span></div><h1>Dialogo.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Conversación entre el jefe y el héroe antes de la pelea.
+ * El texto aparece letra por letra; ENTER / ESPACIO / clic avanza
+ * (o completa la línea si todavía se está escribiendo).
+ */
+<span class="nc" id="L18">public class Dialogo {</span>
+
+<span class="nc" id="L20">    public enum Hablante { JEFE, HEROE }</span>
+
+    private static class Linea {
+        final Hablante hablante;
+        final String texto;
+<span class="nc" id="L25">        Linea(Hablante hablante, String texto) {</span>
+<span class="nc" id="L26">            this.hablante = hablante;</span>
+<span class="nc" id="L27">            this.texto = texto;</span>
+<span class="nc" id="L28">        }</span>
+    }
+
+    private static final float LETRAS_POR_SEGUNDO = 42f;
+<span class="nc" id="L32">    private static final Color COLOR_JEFE = Color.valueOf(&quot;ff4d6d&quot;);</span>
+
+<span class="nc" id="L34">    private final List&lt;Linea&gt; lineas = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L35">    private int indice = 0;</span>
+<span class="nc" id="L36">    private float tiempo = 0f;</span>
+<span class="nc" id="L37">    private float reloj = 0f;</span>
+<span class="nc" id="L38">    private int letrasSonadas = 0;</span>
+
+    /** Crea el diálogo del jefe con la respuesta propia de cada héroe (1, 2 o 3). */
+    public static Dialogo deJefe(int heroe) {
+<span class="nc" id="L42">        Dialogo d = new Dialogo();</span>
+<span class="nc" id="L43">        d.agregar(Hablante.JEFE, &quot;¿ASÍ QUE TE ATREVES A PISAR MI TRONO? NADIE QUE ENTRA EN MI DOMINIO VUELVE A VER EL SOL.&quot;);</span>
+<span class="nc bnc" id="L44" title="All 3 branches missed.">        switch (heroe) {</span>
+            case 2:
+<span class="nc" id="L46">                d.agregar(Hablante.HEROE, &quot;TU OSCURIDAD NO ES MÁS QUE MAGIA MAL USADA. VINE A DESHACER EL HECHIZO QUE PUSISTE SOBRE ESTAS TIERRAS.&quot;);</span>
+<span class="nc" id="L47">                d.agregar(Hablante.JEFE, &quot;¿UN APRENDIZ DE HECHICERO? TE ENSEÑARÉ LO QUE ES EL VERDADERO PODER.&quot;);</span>
+<span class="nc" id="L48">                d.agregar(Hablante.HEROE, &quot;LA ÚLTIMA LECCIÓN DE HOY LA DOY YO. ¡PREPÁRATE!&quot;);</span>
+<span class="nc" id="L49">                break;</span>
+            case 3:
+<span class="nc" id="L51">                d.agregar(Hablante.HEROE, &quot;TE HE SEGUIDO DESDE LAS SOMBRAS DEL BOSQUE, EL DESIERTO Y LA NOCHE. MI ÚLTIMA FLECHA LLEVA TU NOMBRE.&quot;);</span>
+<span class="nc" id="L52">                d.agregar(Hablante.JEFE, &quot;TUS FLECHAS NO ATRAVIESAN LAS SOMBRAS, PEQUEÑO CAZADOR.&quot;);</span>
+<span class="nc" id="L53">                d.agregar(Hablante.HEROE, &quot;NO NECESITO ATRAVESARLAS. SOLO NECESITO NO FALLAR.&quot;);</span>
+<span class="nc" id="L54">                break;</span>
+            default:
+<span class="nc" id="L56">                d.agregar(Hablante.HEROE, &quot;HE CRUZADO EL BOSQUE, EL DESIERTO Y LA NOCHE CON ESTA ESPADA. HOY TU REINADO TERMINA.&quot;);</span>
+<span class="nc" id="L57">                d.agregar(Hablante.JEFE, &quot;¿ACERO CONTRA MÍ? HE FUNDIDO MIL ESPADAS COMO LA TUYA PARA FORJAR ESTE TRONO.&quot;);</span>
+<span class="nc" id="L58">                d.agregar(Hablante.HEROE, &quot;ENTONCES ESTA SERÁ LA PRIMERA QUE NO PUEDAS ROMPER.&quot;);</span>
+                break;
+        }
+<span class="nc" id="L61">        d.agregar(Hablante.JEFE, &quot;¡ENTONCES ARRODÍLLATE... O ARDE!&quot;);</span>
+<span class="nc" id="L62">        return d;</span>
+    }
+
+    /** Diálogo al vaciar la barra del jefe (fase 2 o fase 3), con respuesta de cada héroe. */
+    public static Dialogo deFase(int fase, int heroe) {
+<span class="nc" id="L67">        Dialogo d = new Dialogo();</span>
+<span class="nc bnc" id="L68" title="All 2 branches missed.">        if (fase == 2) {</span>
+<span class="nc" id="L69">            d.agregar(Hablante.JEFE, &quot;NADA MAL... PERO APENAS HE EMPEZADO. ¡LAS SOMBRAS ME DEVUELVEN LA FUERZA!&quot;);</span>
+<span class="nc bnc" id="L70" title="All 3 branches missed.">            switch (heroe) {</span>
+                case 2:
+<span class="nc" id="L72">                    d.agregar(Hablante.HEROE, &quot;CADA HECHIZO QUE LANZAS ME ENSEÑA CÓMO ROMPERLO.&quot;);</span>
+<span class="nc" id="L73">                    break;</span>
+                case 3:
+<span class="nc" id="L75">                    d.agregar(Hablante.HEROE, &quot;MÁS FUERZA, MÁS TAMAÑO... Y MÁS FÁCIL DE ACERTAR.&quot;);</span>
+<span class="nc" id="L76">                    break;</span>
+                default:
+<span class="nc" id="L78">                    d.agregar(Hablante.HEROE, &quot;LEVÁNTATE LAS VECES QUE QUIERAS. MI ESPADA SEGUIRÁ AQUÍ.&quot;);</span>
+                    break;
+            }
+<span class="nc" id="L81">            d.agregar(Hablante.JEFE, &quot;¡BASTA DE JUEGOS! ¡SIENTE MI VERDADERO PODER!&quot;);</span>
+        } else {
+<span class="nc" id="L83">            d.agregar(Hablante.JEFE, &quot;¡SUFICIENTE! ME FUNDIRÉ CON LA OSCURIDAD MISMA... ¡Y ESTE REINO DESAPARECERÁ CONMIGO!&quot;);</span>
+<span class="nc bnc" id="L84" title="All 3 branches missed.">            switch (heroe) {</span>
+                case 2:
+<span class="nc" id="L86">                    d.agregar(Hablante.HEROE, &quot;LA OSCURIDAD TAMBIÉN TIENE UN FINAL. YO SERÉ LA LUZ QUE LO TRAIGA.&quot;);</span>
+<span class="nc" id="L87">                    break;</span>
+                case 3:
+<span class="nc" id="L89">                    d.agregar(Hablante.HEROE, &quot;RESPIRA HONDO... APUNTA... ESTA ES LA ÚLTIMA.&quot;);</span>
+<span class="nc" id="L90">                    break;</span>
+                default:
+<span class="nc" id="L92">                    d.agregar(Hablante.HEROE, &quot;ENTONCES TE DETENDRÉ, AUNQUE SEA LO ÚLTIMO QUE HAGA.&quot;);</span>
+                    break;
+            }
+<span class="nc" id="L95">            d.agregar(Hablante.JEFE, &quot;¡SIERVOS, LEVÁNTENSE! ¡QUE NO QUEDE NADA DE ESTE INTRUSO!&quot;);</span>
+        }
+<span class="nc" id="L97">        return d;</span>
+    }
+
+    public void agregar(Hablante hablante, String texto) {
+<span class="nc" id="L101">        lineas.add(new Linea(hablante, texto));</span>
+<span class="nc" id="L102">    }</span>
+
+    public boolean terminado() {
+<span class="nc bnc" id="L105" title="All 2 branches missed.">        return indice &gt;= lineas.size();</span>
+    }
+
+    public void actualizar(float delta) {
+<span class="nc" id="L109">        reloj += delta;</span>
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        if (terminado()) {</span>
+<span class="nc" id="L111">            return;</span>
+        }
+<span class="nc" id="L113">        tiempo += delta;</span>
+<span class="nc" id="L114">        int visibles = letrasVisibles();</span>
+<span class="nc bnc" id="L115" title="All 4 branches missed.">        if (visibles &gt; letrasSonadas + 2 &amp;&amp; visibles &lt; lineas.get(indice).texto.length()) {</span>
+<span class="nc" id="L116">            letrasSonadas = visibles;</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">            Sonido.reproducir(&quot;menu_mover&quot;, lineas.get(indice).hablante == Hablante.JEFE ? 0.25f : 0.35f, true);</span>
+        }
+<span class="nc" id="L119">    }</span>
+
+    private int letrasVisibles() {
+<span class="nc" id="L122">        return Math.min(lineas.get(indice).texto.length(), (int) (tiempo * LETRAS_POR_SEGUNDO));</span>
+    }
+
+    /** Completa la línea o pasa a la siguiente. */
+    public void avanzar() {
+<span class="nc bnc" id="L127" title="All 2 branches missed.">        if (terminado()) {</span>
+<span class="nc" id="L128">            return;</span>
+        }
+<span class="nc bnc" id="L130" title="All 2 branches missed.">        if (letrasVisibles() &lt; lineas.get(indice).texto.length()) {</span>
+<span class="nc" id="L131">            tiempo = 999f;</span>
+        } else {
+<span class="nc" id="L133">            indice++;</span>
+<span class="nc" id="L134">            tiempo = 0f;</span>
+<span class="nc" id="L135">            letrasSonadas = 0;</span>
+<span class="nc" id="L136">            Sonido.reproducir(&quot;menu_aceptar&quot;, 0.6f, false);</span>
+        }
+<span class="nc" id="L138">    }</span>
+
+    public void saltar() {
+<span class="nc" id="L141">        indice = lineas.size();</span>
+<span class="nc" id="L142">    }</span>
+
+    // ------------------------------------------------------------------
+    // Dibujo
+    // ------------------------------------------------------------------
+    public void dibujar(ShapeRenderer sr, SpriteBatch batch, float w, float h,
+                        Texture retratoHeroe, String nombreHeroe, Color colorHeroe) {
+<span class="nc bnc" id="L149" title="All 2 branches missed.">        if (terminado()) {</span>
+<span class="nc" id="L150">            return;</span>
+        }
+<span class="nc" id="L152">        Linea l = lineas.get(indice);</span>
+<span class="nc bnc" id="L153" title="All 2 branches missed.">        boolean jefe = l.hablante == Hablante.JEFE;</span>
+<span class="nc bnc" id="L154" title="All 2 branches missed.">        Color color = jefe ? COLOR_JEFE : colorHeroe;</span>
+
+<span class="nc" id="L156">        float pw = Math.min(1100f, w - 80f);</span>
+<span class="nc" id="L157">        float ph = 170f;</span>
+<span class="nc" id="L158">        float px = (w - pw) / 2f;</span>
+<span class="nc" id="L159">        float py = 30f;</span>
+<span class="nc" id="L160">        float retrato = 130f;</span>
+<span class="nc bnc" id="L161" title="All 2 branches missed.">        float rx = jefe ? px + pw - retrato - 20f : px + 20f;</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        float tx = jefe ? px + 30f : px + retrato + 44f;</span>
+<span class="nc" id="L163">        float anchoTexto = pw - retrato - 80f;</span>
+
+<span class="nc" id="L165">        Gdx.gl.glEnable(GL20.GL_BLEND);</span>
+<span class="nc" id="L166">        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);</span>
+<span class="nc" id="L167">        sr.begin(ShapeRenderer.ShapeType.Filled);</span>
+        // Franjas de cine
+<span class="nc" id="L169">        sr.setColor(0f, 0f, 0f, 0.9f);</span>
+<span class="nc" id="L170">        sr.rect(0, h - 50f, w, 50f);</span>
+<span class="nc" id="L171">        sr.setColor(0f, 0f, 0f, 0.35f);</span>
+<span class="nc" id="L172">        sr.rect(0, 0, w, h - 50f);</span>
+<span class="nc" id="L173">        Recursos.panel(sr, px, py, pw, ph, 5f, new Color(0.05f, 0.04f, 0.09f, 0.95f), color);</span>
+<span class="nc" id="L174">        Recursos.panel(sr, rx, py + 20f, retrato, retrato, 4f,</span>
+<span class="nc bnc" id="L175" title="All 2 branches missed.">            jefe ? new Color(0.22f, 0.05f, 0.09f, 1f) : new Color(0.18f, 0.16f, 0.26f, 1f),</span>
+            new Color(0.03f, 0.02f, 0.05f, 1f));
+        // Etiqueta con el nombre
+<span class="nc bnc" id="L178" title="All 2 branches missed.">        float nombreW = Recursos.medir(jefe ? &quot;REY SOMBRÍO&quot; : nombreHeroe, 2f) + 30f;</span>
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        float ex = jefe ? px + pw - nombreW - 20f : px + 20f;</span>
+<span class="nc" id="L180">        Recursos.panel(sr, ex, py + ph - 14f, nombreW, 34f, 3f, new Color(0.05f, 0.04f, 0.09f, 1f), color);</span>
+<span class="nc bnc" id="L181" title="All 2 branches missed.">        if (jefe) {</span>
+<span class="nc" id="L182">            dibujarRetratoJefe(sr, rx + retrato / 2f, py + 20f + retrato / 2f);</span>
+        }
+<span class="nc" id="L184">        sr.end();</span>
+
+<span class="nc" id="L186">        batch.begin();</span>
+<span class="nc bnc" id="L187" title="All 4 branches missed.">        if (!jefe &amp;&amp; retratoHeroe != null) {</span>
+<span class="nc" id="L188">            batch.setColor(Color.WHITE);</span>
+<span class="nc" id="L189">            batch.draw(retratoHeroe, rx + 8f, py + 28f, retrato - 16f, retrato - 16f);</span>
+        }
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        Recursos.texto(batch, jefe ? &quot;REY SOMBRÍO&quot; : nombreHeroe, ex + 15f, py + ph + 12f, 2f, color);</span>
+
+<span class="nc" id="L193">        String visible = l.texto.substring(0, letrasVisibles());</span>
+<span class="nc" id="L194">        float y = py + ph - 34f;</span>
+<span class="nc bnc" id="L195" title="All 2 branches missed.">        for (String renglon : partirEnRenglones(visible, anchoTexto, 3f)) {</span>
+<span class="nc" id="L196">            Recursos.texto(batch, renglon, tx, y, 3f, Color.WHITE);</span>
+<span class="nc" id="L197">            y -= 34f;</span>
+<span class="nc" id="L198">        }</span>
+<span class="nc bnc" id="L199" title="All 2 branches missed.">        if (letrasVisibles() &gt;= l.texto.length()) {</span>
+<span class="nc" id="L200">            float parp = 0.5f + 0.5f * MathUtils.sin(reloj * 6f);</span>
+<span class="nc bnc" id="L201" title="All 2 branches missed.">            Recursos.textoDerecha(batch, &quot;ENTER &gt;&quot;, jefe ? px + pw - retrato - 40f : px + pw - 24f, py + 30f, 2f,</span>
+                new Color(color.r, color.g, color.b, 0.4f + 0.6f * parp));
+        }
+<span class="nc" id="L204">        Recursos.texto(batch, &quot;ESC  SALTAR&quot;, 20f, h - 18f, 2f, new Color(1f, 1f, 1f, 0.5f));</span>
+<span class="nc" id="L205">        batch.end();</span>
+<span class="nc" id="L206">    }</span>
+
+    /** Casco del Rey Sombrío dibujado con formas, para el retrato. */
+    private void dibujarRetratoJefe(ShapeRenderer sr, float cx, float cy) {
+<span class="nc" id="L210">        float u = 6f;</span>
+<span class="nc" id="L211">        sr.setColor(Color.valueOf(&quot;e8dcc0&quot;));</span>
+<span class="nc" id="L212">        sr.triangle(cx - 5 * u, cy + 2 * u, cx - 3 * u, cy + 4 * u, cx - 8 * u, cy + 9 * u);</span>
+<span class="nc" id="L213">        sr.triangle(cx + 5 * u, cy + 2 * u, cx + 3 * u, cy + 4 * u, cx + 8 * u, cy + 9 * u);</span>
+<span class="nc" id="L214">        sr.setColor(Color.valueOf(&quot;2b2433&quot;));</span>
+<span class="nc" id="L215">        sr.rect(cx - 5 * u, cy - 6 * u, 10 * u, 10 * u);</span>
+<span class="nc" id="L216">        sr.setColor(Color.valueOf(&quot;1b1522&quot;));</span>
+<span class="nc" id="L217">        sr.rect(cx - 5 * u, cy - 6 * u, 2 * u, 10 * u);</span>
+<span class="nc" id="L218">        sr.setColor(Color.valueOf(&quot;ffcf3a&quot;));</span>
+<span class="nc" id="L219">        sr.rect(cx - 5 * u, cy + 4 * u, 10 * u, 1.4f * u);</span>
+<span class="nc" id="L220">        sr.triangle(cx - 4.5f * u, cy + 5.4f * u, cx - 2.5f * u, cy + 5.4f * u, cx - 3.5f * u, cy + 8 * u);</span>
+<span class="nc" id="L221">        sr.triangle(cx - u, cy + 5.4f * u, cx + u, cy + 5.4f * u, cx, cy + 9 * u);</span>
+<span class="nc" id="L222">        sr.triangle(cx + 2.5f * u, cy + 5.4f * u, cx + 4.5f * u, cy + 5.4f * u, cx + 3.5f * u, cy + 8 * u);</span>
+<span class="nc" id="L223">        sr.setColor(0.02f, 0f, 0.03f, 1f);</span>
+<span class="nc" id="L224">        sr.rect(cx - 3.5f * u, cy - 0.5f * u, 7 * u, 2 * u);</span>
+<span class="nc" id="L225">        float brillo = 0.6f + 0.4f * MathUtils.sin(reloj * 5f);</span>
+<span class="nc" id="L226">        sr.setColor(1f, 0.23f, 0.23f, 0.4f * brillo);</span>
+<span class="nc" id="L227">        sr.rect(cx - 4 * u, cy - 1.2f * u, 8 * u, 3.4f * u);</span>
+<span class="nc" id="L228">        sr.setColor(1f, 0.23f, 0.23f, 1f);</span>
+<span class="nc" id="L229">        sr.rect(cx - 2.6f * u, cy, 1.4f * u, u);</span>
+<span class="nc" id="L230">        sr.rect(cx + 1.2f * u, cy, 1.4f * u, u);</span>
+<span class="nc" id="L231">    }</span>
+
+    /** Parte el texto en renglones que caben en 'ancho' píxeles. */
+    static List&lt;String&gt; partirEnRenglones(String texto, float ancho, float escala) {
+<span class="nc" id="L235">        List&lt;String&gt; renglones = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L236">        StringBuilder actual = new StringBuilder();</span>
+<span class="nc bnc" id="L237" title="All 2 branches missed.">        for (String palabra : texto.split(&quot; &quot;)) {</span>
+<span class="nc bnc" id="L238" title="All 2 branches missed.">            String prueba = actual.length() == 0 ? palabra : actual + &quot; &quot; + palabra;</span>
+<span class="nc bnc" id="L239" title="All 4 branches missed.">            if (Recursos.medir(prueba, escala) &gt; ancho &amp;&amp; actual.length() &gt; 0) {</span>
+<span class="nc" id="L240">                renglones.add(actual.toString());</span>
+<span class="nc" id="L241">                actual = new StringBuilder(palabra);</span>
+            } else {
+<span class="nc" id="L243">                actual = new StringBuilder(prueba);</span>
+            }
+        }
+<span class="nc bnc" id="L246" title="All 2 branches missed.">        if (actual.length() &gt; 0) {</span>
+<span class="nc" id="L247">            renglones.add(actual.toString());</span>
+        }
+<span class="nc" id="L249">        return renglones;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

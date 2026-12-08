@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CorazonVida.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">CorazonVida.java</span></div><h1>CorazonVida.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+
+/** Corazón: recupera una vida (solo si falta alguna). */
+public class CorazonVida extends Item {
+
+<span class="nc" id="L9">    private static final Color BRILLO = Color.valueOf(&quot;ff5a6a&quot;);</span>
+
+    public CorazonVida(float x, float y) {
+<span class="nc" id="L12">        super(x, y, 30f, 30f);</span>
+<span class="nc" id="L13">    }</span>
+
+    // Dibujar el objeto flotando mientras no haya sido recogido
+    @Override
+    public void render(SpriteBatch batch) {
+<span class="nc" id="L18">        dibujarFlotando(batch, Recursos.iconoCorazon(), BRILLO);</span>
+<span class="nc" id="L19">    }</span>
+
+    @Override
+    public void recoger(Personaje jugador) {
+<span class="nc bnc" id="L23" title="All 4 branches missed.">        if (!recogido &amp;&amp; jugador.getVidas() &lt; jugador.getVidasMaximas()) {</span>
+<span class="nc" id="L24">            jugador.recuperarVida();</span>
+<span class="nc" id="L25">            recogido = true;</span>
+        }
+<span class="nc" id="L27">    }</span>
+
+
+    // El ícono es compartido (Recursos), no hay nada que liberar
+    @Override
+    public void dispose() {
+<span class="nc" id="L33">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

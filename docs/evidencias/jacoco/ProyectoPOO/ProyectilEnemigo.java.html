@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ProyectilEnemigo.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">ProyectilEnemigo.java</span></div><h1>ProyectilEnemigo.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+
+/**
+ * Ataques que viajan por el mapa y hieren al jugador:
+ *  - ORBE: bola mágica de los enemigos a distancia y del jefe.
+ *  - ONDA: onda de choque que recorre el suelo (salto del jefe). Se esquiva saltando.
+ *  - METEORO: cae del cielo (fase 2 del jefe) y avisa dónde caerá.
+ *  - PILAR: columna de sombra que brota del suelo tras un aviso (jefe).
+ *  - ESPADA: espada espectral que cae del cielo tras marcar su columna (fase 3).
+ */
+public class ProyectilEnemigo {
+
+<span class="nc" id="L17">    public enum Tipo { ORBE, ONDA, METEORO, PILAR, ESPADA }</span>
+
+    // Tiempos del pilar: aviso, golpe y retirada
+    private static final float PILAR_AVISO = 0.65f;
+    private static final float PILAR_ACTIVO = 0.4f;
+    private static final float PILAR_ALTO = 108f;
+
+    private final Tipo tipo;
+    private float x, y;          // centro (ORBE / METEORO) o base-centro (ONDA)
+    private float vx, vy;
+    private final float radio;
+    private final Color color;
+<span class="nc" id="L29">    private float reloj = 0f;</span>
+<span class="nc" id="L30">    private boolean activo = true;</span>
+    private final float sueloY;  // para meteoros y ondas
+<span class="nc" id="L32">    private float persecucion = 0f;   // segundos que un orbe sigue al jugador</span>
+<span class="nc" id="L33">    private boolean cayendo = false;  // espada: ya terminó el aviso</span>
+
+    public ProyectilEnemigo(Tipo tipo, float x, float y, float vx, float vy,
+<span class="nc" id="L36">                            float radio, Color color, float sueloY) {</span>
+<span class="nc" id="L37">        this.tipo = tipo;</span>
+<span class="nc" id="L38">        this.x = x;</span>
+<span class="nc" id="L39">        this.y = y;</span>
+<span class="nc" id="L40">        this.vx = vx;</span>
+<span class="nc" id="L41">        this.vy = vy;</span>
+<span class="nc" id="L42">        this.radio = radio;</span>
+<span class="nc" id="L43">        this.color = new Color(color);</span>
+<span class="nc" id="L44">        this.sueloY = sueloY;</span>
+<span class="nc" id="L45">    }</span>
+
+    /** Pilar que brota en x después de 'retraso' segundos. */
+    public static ProyectilEnemigo pilar(float x, float sueloY, float retraso, Color color) {
+<span class="nc" id="L49">        ProyectilEnemigo p = new ProyectilEnemigo(Tipo.PILAR, x, sueloY, 0f, 0f, 26f, color, sueloY);</span>
+<span class="nc" id="L50">        p.reloj = -retraso;</span>
+<span class="nc" id="L51">        return p;</span>
+    }
+
+    /** Orbe que persigue al jugador durante unos segundos. */
+    public ProyectilEnemigo guiado(float segundos) {
+<span class="nc" id="L56">        persecucion = segundos;</span>
+<span class="nc" id="L57">        return this;</span>
+    }
+
+    /** Espada espectral que cae en x tras un aviso de 'retraso' segundos. */
+    public static ProyectilEnemigo espada(float x, float altoPantalla, float sueloY, float retraso, Color color) {
+<span class="nc" id="L62">        ProyectilEnemigo p = new ProyectilEnemigo(Tipo.ESPADA, x, altoPantalla + 80f, 0f, 0f, 9f, color, sueloY);</span>
+<span class="nc" id="L63">        p.reloj = -retraso;</span>
+<span class="nc" id="L64">        return p;</span>
+    }
+
+    public static ProyectilEnemigo orbe(float x, float y, float objetivoX, float objetivoY,
+                                        float velocidad, float radio, Color color) {
+<span class="nc" id="L69">        float dx = objetivoX - x;</span>
+<span class="nc" id="L70">        float dy = objetivoY - y;</span>
+<span class="nc" id="L71">        float d = (float) Math.sqrt(dx * dx + dy * dy);</span>
+<span class="nc bnc" id="L72" title="All 2 branches missed.">        if (d &lt; 1f) {</span>
+<span class="nc" id="L73">            d = 1f;</span>
+        }
+<span class="nc" id="L75">        return new ProyectilEnemigo(Tipo.ORBE, x, y, dx / d * velocidad, dy / d * velocidad, radio, color, 0f);</span>
+    }
+
+    public void actualizar(float delta, Combate c) {
+<span class="nc" id="L79">        reloj += delta;</span>
+<span class="nc" id="L80">        x += vx * delta;</span>
+<span class="nc" id="L81">        y += vy * delta;</span>
+
+<span class="nc bnc" id="L83" title="All 6 branches missed.">        switch (tipo) {</span>
+            case ORBE:
+<span class="nc bnc" id="L85" title="All 4 branches missed.">                if (persecucion &gt; 0f &amp;&amp; reloj &gt; 0.3f) {</span>
+<span class="nc" id="L86">                    persecucion -= delta;</span>
+<span class="nc" id="L87">                    float dx = c.jugadorX - x;</span>
+<span class="nc" id="L88">                    float dy = c.jugadorY - y;</span>
+<span class="nc" id="L89">                    float d = Math.max(1f, (float) Math.sqrt(dx * dx + dy * dy));</span>
+<span class="nc" id="L90">                    float vel = (float) Math.sqrt(vx * vx + vy * vy);</span>
+<span class="nc" id="L91">                    vx += (dx / d * vel - vx) * Math.min(1f, delta * 2.2f);</span>
+<span class="nc" id="L92">                    vy += (dy / d * vel - vy) * Math.min(1f, delta * 2.2f);</span>
+                }
+<span class="nc bnc" id="L94" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L95">                    c.efectos.particula(x + MathUtils.random(-4f, 4f), y + MathUtils.random(-4f, 4f),</span>
+                        -vx * 0.1f, -vy * 0.1f, 0.3f, radio * 0.6f, color, 0f, true);
+                }
+<span class="nc bnc" id="L98" title="All 2 branches missed.">                if (reloj &gt; 6f) {</span>
+<span class="nc" id="L99">                    activo = false;</span>
+                }
+                break;
+
+            case ONDA:
+<span class="nc bnc" id="L104" title="All 2 branches missed.">                if (MathUtils.randomBoolean(0.5f)) {</span>
+<span class="nc" id="L105">                    c.efectos.polvo(x, sueloY, 1, Color.valueOf(&quot;5a4a6a&quot;));</span>
+                }
+                break;
+
+            case ESPADA: {
+<span class="nc bnc" id="L110" title="All 4 branches missed.">                if (reloj &gt;= 0.6f &amp;&amp; !cayendo) {</span>
+<span class="nc" id="L111">                    cayendo = true;</span>
+<span class="nc" id="L112">                    vy = -1300f;</span>
+                }
+<span class="nc bnc" id="L114" title="All 2 branches missed.">                if (!cayendo) {</span>
+<span class="nc" id="L115">                    x -= vx * delta;            // quieta durante el aviso</span>
+<span class="nc" id="L116">                    y -= vy * delta;</span>
+<span class="nc bnc" id="L117" title="All 2 branches missed.">                } else if (MathUtils.randomBoolean(0.6f)) {</span>
+<span class="nc" id="L118">                    c.efectos.particula(x, y + 40f, 0f, 80f, 0.3f, 4f, color, 0f, true);</span>
+                }
+<span class="nc bnc" id="L120" title="All 4 branches missed.">                if (cayendo &amp;&amp; y - 40f &lt;= sueloY) {</span>
+<span class="nc" id="L121">                    activo = false;</span>
+<span class="nc" id="L122">                    c.efectos.estallido(x, sueloY + 6f, 14, color, 260f, 6f);</span>
+<span class="nc" id="L123">                    c.sonar(&quot;golpe&quot;, x, 0.5f);</span>
+                }
+                break;
+            }
+
+            case PILAR: {
+<span class="nc" id="L129">                float antes = reloj - delta;</span>
+<span class="nc bnc" id="L130" title="All 4 branches missed.">                if (antes &lt; PILAR_AVISO &amp;&amp; reloj &gt;= PILAR_AVISO) {</span>
+<span class="nc" id="L131">                    c.efectos.estallido(x, sueloY + 10f, 14, color, 300f, 6f);</span>
+<span class="nc" id="L132">                    c.efectos.polvo(x, sueloY, 6, Color.valueOf(&quot;3a2a4a&quot;));</span>
+<span class="nc" id="L133">                    c.sonar(&quot;golpe&quot;, x, 0.6f);</span>
+                }
+<span class="nc bnc" id="L135" title="All 2 branches missed.">                if (reloj &gt; PILAR_AVISO + PILAR_ACTIVO + 0.25f) {</span>
+<span class="nc" id="L136">                    activo = false;</span>
+                }
+                break;
+            }
+
+            case METEORO:
+<span class="nc" id="L142">                vy -= 900f * delta;</span>
+<span class="nc" id="L143">                c.efectos.particula(x + MathUtils.random(-6f, 6f), y + radio,</span>
+<span class="nc" id="L144">                    MathUtils.random(-30f, 30f), 60f, 0.4f, MathUtils.random(5f, 9f),</span>
+<span class="nc bnc" id="L145" title="All 2 branches missed.">                    MathUtils.randomBoolean() ? color : Color.ORANGE, 0f, true);</span>
+<span class="nc bnc" id="L146" title="All 2 branches missed.">                if (y - radio &lt;= sueloY) {</span>
+<span class="nc" id="L147">                    activo = false;</span>
+<span class="nc" id="L148">                    c.efectos.estallido(x, sueloY + 6f, 22, color, 320f, 7f);</span>
+<span class="nc" id="L149">                    c.efectos.estallido(x, sueloY + 6f, 10, Color.valueOf(&quot;ffd27a&quot;), 200f, 5f);</span>
+<span class="nc" id="L150">                    c.efectos.temblar(4f, 0.15f);</span>
+<span class="nc" id="L151">                    Sonido.reproducir(&quot;meteoro&quot;, 0.7f, true);</span>
+                }
+                break;
+        }
+
+<span class="nc bnc" id="L156" title="All 8 branches missed.">        if (x &lt; -150f || x &gt; c.anchoPantalla + 150f || y &lt; -150f || y &gt; c.altoPantalla + 400f) {</span>
+<span class="nc" id="L157">            activo = false;</span>
+        }
+<span class="nc" id="L159">    }</span>
+
+    /** ¿Toca el rectángulo del jugador? */
+    public boolean tocaA(Personaje p) {
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        if (tipo == Tipo.ESPADA) {</span>
+<span class="nc bnc" id="L164" title="All 2 branches missed.">            if (!cayendo) {</span>
+<span class="nc" id="L165">                return false;</span>
+            }
+<span class="nc bnc" id="L167" title="All 4 branches missed.">            return p.getX() &lt; x + 10f &amp;&amp; p.getX() + p.getAncho() &gt; x - 10f</span>
+<span class="nc bnc" id="L168" title="All 4 branches missed.">                &amp;&amp; p.getY() &lt; y + 40f &amp;&amp; p.getY() + p.getAlto() &gt; y - 40f;</span>
+        }
+<span class="nc bnc" id="L170" title="All 2 branches missed.">        if (tipo == Tipo.PILAR) {</span>
+<span class="nc bnc" id="L171" title="All 4 branches missed.">            if (reloj &lt; PILAR_AVISO + 0.05f || reloj &gt; PILAR_AVISO + PILAR_ACTIVO) {</span>
+<span class="nc" id="L172">                return false;</span>
+            }
+<span class="nc bnc" id="L174" title="All 4 branches missed.">            return p.getX() &lt; x + radio &amp;&amp; p.getX() + p.getAncho() &gt; x - radio</span>
+<span class="nc bnc" id="L175" title="All 4 branches missed.">                &amp;&amp; p.getY() &lt; sueloY + PILAR_ALTO &amp;&amp; p.getY() + p.getAlto() &gt; sueloY;</span>
+        }
+<span class="nc bnc" id="L177" title="All 2 branches missed.">        if (tipo == Tipo.ONDA) {</span>
+<span class="nc" id="L178">            float ancho = radio * 1.2f;</span>
+<span class="nc" id="L179">            float alto = radio * 1.6f;</span>
+<span class="nc bnc" id="L180" title="All 4 branches missed.">            return p.getX() &lt; x + ancho / 2f &amp;&amp; p.getX() + p.getAncho() &gt; x - ancho / 2f</span>
+<span class="nc bnc" id="L181" title="All 4 branches missed.">                &amp;&amp; p.getY() &lt; sueloY + alto &amp;&amp; p.getY() + p.getAlto() &gt; sueloY;</span>
+        }
+<span class="nc" id="L183">        float cx = Math.max(p.getX(), Math.min(x, p.getX() + p.getAncho()));</span>
+<span class="nc" id="L184">        float cy = Math.max(p.getY(), Math.min(y, p.getY() + p.getAlto()));</span>
+<span class="nc" id="L185">        float dx = x - cx;</span>
+<span class="nc" id="L186">        float dy = y - cy;</span>
+<span class="nc" id="L187">        float r = radio * 0.8f;</span>
+<span class="nc bnc" id="L188" title="All 2 branches missed.">        return dx * dx + dy * dy &lt; r * r;</span>
+    }
+
+    /** ¿Lo alcanza un área de ataque del jugador? (para desviar orbes con la espada) */
+    public boolean tocaRect(float rx, float ry, float rw, float rh) {
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        if (tipo != Tipo.ORBE) {</span>
+<span class="nc" id="L194">            return false;</span>
+        }
+<span class="nc" id="L196">        float cx = Math.max(rx, Math.min(x, rx + rw));</span>
+<span class="nc" id="L197">        float cy = Math.max(ry, Math.min(y, ry + rh));</span>
+<span class="nc" id="L198">        float dx = x - cx;</span>
+<span class="nc" id="L199">        float dy = y - cy;</span>
+<span class="nc bnc" id="L200" title="All 2 branches missed.">        return dx * dx + dy * dy &lt; radio * radio;</span>
+    }
+
+    public void dibujar(ShapeRenderer sr) {
+<span class="nc" id="L204">        float pulso = 1f + 0.15f * MathUtils.sin(reloj * 18f);</span>
+<span class="nc bnc" id="L205" title="All 6 branches missed.">        switch (tipo) {</span>
+            case ORBE: {
+<span class="nc" id="L207">                float r = radio * pulso;</span>
+<span class="nc" id="L208">                sr.setColor(color.r, color.g, color.b, 0.22f);</span>
+<span class="nc" id="L209">                sr.circle(x, y, r * 2.0f, 20);</span>
+<span class="nc" id="L210">                sr.setColor(color.r, color.g, color.b, 0.45f);</span>
+<span class="nc" id="L211">                sr.circle(x, y, r * 1.35f, 20);</span>
+<span class="nc" id="L212">                sr.setColor(color);</span>
+<span class="nc" id="L213">                sr.circle(x, y, r, 16);</span>
+<span class="nc" id="L214">                sr.setColor(1f, 1f, 1f, 0.9f);</span>
+<span class="nc" id="L215">                sr.circle(x - r * 0.25f, y + r * 0.25f, r * 0.45f, 12);</span>
+<span class="nc" id="L216">                break;</span>
+            }
+            case ONDA: {
+<span class="nc" id="L219">                float ancho = radio * 1.2f;</span>
+<span class="nc" id="L220">                float alto = radio * 1.6f * (0.85f + 0.15f * MathUtils.sin(reloj * 30f));</span>
+<span class="nc" id="L221">                sr.setColor(color.r, color.g, color.b, 0.35f);</span>
+<span class="nc" id="L222">                sr.triangle(x - ancho, sueloY, x + ancho, sueloY, x, sueloY + alto * 1.3f);</span>
+<span class="nc" id="L223">                sr.setColor(color);</span>
+<span class="nc" id="L224">                sr.triangle(x - ancho / 2f, sueloY, x + ancho / 2f, sueloY, x, sueloY + alto);</span>
+<span class="nc" id="L225">                sr.setColor(1f, 0.95f, 0.85f, 0.9f);</span>
+<span class="nc" id="L226">                sr.triangle(x - ancho / 5f, sueloY, x + ancho / 5f, sueloY, x, sueloY + alto * 0.6f);</span>
+<span class="nc" id="L227">                break;</span>
+            }
+            case ESPADA: {
+<span class="nc bnc" id="L230" title="All 2 branches missed.">                if (reloj &lt; 0f) {</span>
+<span class="nc" id="L231">                    break;</span>
+                }
+<span class="nc bnc" id="L233" title="All 2 branches missed.">                if (!cayendo) {</span>
+                    // Aviso: columna roja que parpadea donde caerá
+<span class="nc" id="L235">                    float k = reloj / 0.6f;</span>
+<span class="nc bnc" id="L236" title="All 2 branches missed.">                    float parp = (int) (reloj * 16f) % 2 == 0 ? 1f : 0.5f;</span>
+<span class="nc" id="L237">                    sr.setColor(1f, 0.2f, 0.3f, (0.08f + 0.18f * k) * parp);</span>
+<span class="nc" id="L238">                    sr.rect(x - 12f, sueloY, 24f, y - sueloY);</span>
+<span class="nc" id="L239">                    sr.setColor(1f, 0.3f, 0.4f, 0.8f * parp);</span>
+<span class="nc" id="L240">                    sr.rect(x - 14f * k - 4f, sueloY - 3f, (14f * k + 4f) * 2f, 6f);</span>
+<span class="nc" id="L241">                } else {</span>
+                    // Hoja espectral apuntando hacia abajo
+<span class="nc" id="L243">                    sr.setColor(color.r, color.g, color.b, 0.35f);</span>
+<span class="nc" id="L244">                    sr.rect(x - 12f, y - 20f, 24f, 90f);</span>
+<span class="nc" id="L245">                    sr.setColor(0.85f, 0.85f, 1f, 1f);</span>
+<span class="nc" id="L246">                    sr.rect(x - 5f, y - 25f, 10f, 60f);</span>
+<span class="nc" id="L247">                    sr.triangle(x - 5f, y - 25f, x + 5f, y - 25f, x, y - 42f);</span>
+<span class="nc" id="L248">                    sr.setColor(color);</span>
+<span class="nc" id="L249">                    sr.rect(x - 13f, y + 35f, 26f, 5f);</span>
+<span class="nc" id="L250">                    sr.rect(x - 3f, y + 40f, 6f, 14f);</span>
+                }
+<span class="nc" id="L252">                break;</span>
+            }
+            case PILAR: {
+<span class="nc bnc" id="L255" title="All 2 branches missed.">                if (reloj &lt; 0f) {</span>
+<span class="nc" id="L256">                    break;</span>
+                }
+<span class="nc bnc" id="L258" title="All 2 branches missed.">                if (reloj &lt; PILAR_AVISO) {</span>
+                    // Aviso: mancha que crece y parpadea en el suelo
+<span class="nc" id="L260">                    float k = reloj / PILAR_AVISO;</span>
+<span class="nc bnc" id="L261" title="All 2 branches missed.">                    float parpadeo = (int) (reloj * 14f) % 2 == 0 ? 1f : 0.6f;</span>
+<span class="nc" id="L262">                    sr.setColor(color.r, color.g, color.b, 0.25f + 0.4f * k * parpadeo);</span>
+<span class="nc" id="L263">                    sr.ellipse(x - radio * (0.4f + 0.8f * k), sueloY - 6f, radio * 2f * (0.4f + 0.8f * k), 12f);</span>
+<span class="nc" id="L264">                    sr.setColor(0.05f, 0f, 0.08f, 0.6f);</span>
+<span class="nc" id="L265">                    sr.ellipse(x - radio * 0.6f * k, sueloY - 3f, radio * 1.2f * k, 6f);</span>
+<span class="nc" id="L266">                } else {</span>
+<span class="nc" id="L267">                    float t = reloj - PILAR_AVISO;</span>
+<span class="nc" id="L268">                    float subir = Math.min(1f, t / 0.08f);</span>
+<span class="nc bnc" id="L269" title="All 2 branches missed.">                    float bajar = t &gt; PILAR_ACTIVO ? 1f - Math.min(1f, (t - PILAR_ACTIVO) / 0.25f) : 1f;</span>
+<span class="nc" id="L270">                    float alto = PILAR_ALTO * subir * bajar;</span>
+                    // Columna de sombra con punta y brillo
+<span class="nc" id="L272">                    sr.setColor(color.r, color.g, color.b, 0.3f);</span>
+<span class="nc" id="L273">                    sr.rect(x - radio * 1.4f, sueloY, radio * 2.8f, alto * 0.9f);</span>
+<span class="nc" id="L274">                    sr.setColor(0.12f, 0.04f, 0.16f, 1f);</span>
+<span class="nc" id="L275">                    sr.rect(x - radio, sueloY, radio * 2f, alto - 18f);</span>
+<span class="nc" id="L276">                    sr.triangle(x - radio, sueloY + alto - 18f, x + radio, sueloY + alto - 18f, x, sueloY + alto + 14f);</span>
+<span class="nc" id="L277">                    sr.setColor(color);</span>
+<span class="nc" id="L278">                    sr.rect(x - radio * 0.35f, sueloY, radio * 0.7f, alto - 20f);</span>
+<span class="nc" id="L279">                    sr.triangle(x - radio * 0.35f, sueloY + alto - 20f, x + radio * 0.35f, sueloY + alto - 20f, x, sueloY + alto + 4f);</span>
+<span class="nc" id="L280">                    sr.setColor(1f, 0.85f, 0.95f, 0.9f);</span>
+<span class="nc" id="L281">                    sr.rect(x - 2f, sueloY, 4f, alto - 24f);</span>
+                }
+<span class="nc" id="L283">                break;</span>
+            }
+            case METEORO: {
+                // Aviso en el suelo: círculo que crece mientras se acerca
+<span class="nc" id="L287">                float distancia = Math.max(0f, y - sueloY);</span>
+<span class="nc" id="L288">                float k = 1f - Math.min(1f, distancia / 700f);</span>
+<span class="nc" id="L289">                sr.setColor(1f, 0.2f, 0.2f, 0.25f + 0.35f * k);</span>
+<span class="nc" id="L290">                sr.rect(x - radio * 1.6f * k - 6f, sueloY - 4f, (radio * 1.6f * k + 6f) * 2f, 8f);</span>
+                // Roca ardiente
+<span class="nc" id="L292">                sr.setColor(color.r, color.g, color.b, 0.3f);</span>
+<span class="nc" id="L293">                sr.circle(x, y, radio * 1.7f * pulso, 18);</span>
+<span class="nc" id="L294">                sr.setColor(Color.valueOf(&quot;3a1a12&quot;));</span>
+<span class="nc" id="L295">                sr.circle(x, y, radio, 14);</span>
+<span class="nc" id="L296">                sr.setColor(color);</span>
+<span class="nc" id="L297">                sr.circle(x - radio * 0.2f, y - radio * 0.2f, radio * 0.7f, 12);</span>
+<span class="nc" id="L298">                sr.setColor(Color.valueOf(&quot;ffe08a&quot;));</span>
+<span class="nc" id="L299">                sr.circle(x - radio * 0.3f, y - radio * 0.35f, radio * 0.35f, 10);</span>
+<span class="nc" id="L300">                break;</span>
+            }
+        }
+<span class="nc" id="L303">    }</span>
+
+    public boolean estaActivo() {
+<span class="nc" id="L306">        return activo;</span>
+    }
+
+    public void desactivar() {
+<span class="nc" id="L310">        activo = false;</span>
+<span class="nc" id="L311">    }</span>
+
+    public Tipo getTipo() {
+<span class="nc" id="L314">        return tipo;</span>
+    }
+
+    public float getX() {
+<span class="nc" id="L318">        return x;</span>
+    }
+
+    public float getY() {
+<span class="nc" id="L322">        return y;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

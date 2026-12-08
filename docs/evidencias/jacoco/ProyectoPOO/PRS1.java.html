@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PRS1.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">PRS1.java</span></div><h1>PRS1.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+
+/** Guerrero: pesado y firme. Embiste fuerte con la espada, casi no rebota al caminar. */
+public class PRS1 extends Heroe {
+
+    public static final String SPRITE_SELECTOR = &quot;prs1_selector.png&quot;;
+    public static final String SPRITE_DERECHA = &quot;prs1_der.png&quot;;
+    public static final String SPRITE_IZQUIERDA = &quot;prs1_izq.png&quot;;
+
+    public PRS1(float x, float y, float ancho, float alto) {
+<span class="nc" id="L13">        super(x, y, ancho, alto, SPRITE_SELECTOR, SPRITE_DERECHA, SPRITE_IZQUIERDA, Color.WHITE);</span>
+<span class="nc" id="L14">        nombreClase = &quot;Guerrero&quot;;</span>
+<span class="nc" id="L15">        colorAura = Color.valueOf(&quot;ffd54f&quot;);   // dorado</span>
+<span class="nc" id="L16">        amplitudRespiracion = 0.025f;</span>
+<span class="nc" id="L17">        rebotePaso = 3f;</span>
+<span class="nc" id="L18">        inclinacionCorrer = 5f;</span>
+<span class="nc" id="L19">        embestidaAtaque = 18f;</span>
+<span class="nc" id="L20">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

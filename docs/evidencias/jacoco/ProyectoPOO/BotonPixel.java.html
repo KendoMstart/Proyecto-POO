@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>BotonPixel.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">BotonPixel.java</span></div><h1>BotonPixel.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+
+/**
+ * Botón con estilo pixel-art para las pantallas de menú (Game Over, Victoria,
+ * selector). Se resalta al pasar el mouse o al elegirlo con el teclado.
+ */
+public class BotonPixel {
+
+    private final String texto;
+    private final Color colorAcento;
+    private float x, y;
+    private final float ancho, alto;
+<span class="nc" id="L18">    private float brillo = 0f;   // animación del resaltado</span>
+
+<span class="nc" id="L20">    public BotonPixel(String texto, float ancho, float alto, Color colorAcento) {</span>
+<span class="nc" id="L21">        this.texto = texto;</span>
+<span class="nc" id="L22">        this.ancho = ancho;</span>
+<span class="nc" id="L23">        this.alto = alto;</span>
+<span class="nc" id="L24">        this.colorAcento = colorAcento;</span>
+<span class="nc" id="L25">    }</span>
+
+    public void ubicar(float x, float y) {
+<span class="nc" id="L28">        this.x = x;</span>
+<span class="nc" id="L29">        this.y = y;</span>
+<span class="nc" id="L30">    }</span>
+
+    /** ¿El mouse está encima? (coordenadas de pantalla con Y hacia arriba) */
+    public boolean mouseEncima() {
+<span class="nc" id="L34">        float mx = Gdx.input.getX();</span>
+<span class="nc" id="L35">        float my = Gdx.graphics.getHeight() - Gdx.input.getY();</span>
+<span class="nc bnc" id="L36" title="All 8 branches missed.">        return mx &gt;= x &amp;&amp; mx &lt;= x + ancho &amp;&amp; my &gt;= y &amp;&amp; my &lt;= y + alto;</span>
+    }
+
+    public boolean clicado() {
+<span class="nc bnc" id="L40" title="All 4 branches missed.">        return Gdx.input.justTouched() &amp;&amp; mouseEncima();</span>
+    }
+
+    public void dibujar(ShapeRenderer sr, boolean seleccionado, float delta) {
+<span class="nc bnc" id="L44" title="All 2 branches missed.">        brillo += ((seleccionado ? 1f : 0f) - brillo) * Math.min(1f, delta * 12f);</span>
+<span class="nc" id="L45">        float levantar = brillo * 4f;</span>
+
+        // Sombra
+<span class="nc" id="L48">        sr.setColor(0f, 0f, 0f, 0.5f);</span>
+<span class="nc" id="L49">        sr.rect(x + 6f, y - 6f, ancho, alto);</span>
+
+<span class="nc" id="L51">        Color relleno = new Color(0.12f, 0.10f, 0.18f, 0.95f).lerp(colorAcento, 0.55f * brillo);</span>
+<span class="nc" id="L52">        Color borde = new Color(0.35f, 0.32f, 0.45f, 1f).lerp(Color.WHITE, brillo);</span>
+<span class="nc" id="L53">        Recursos.panel(sr, x, y + levantar, ancho, alto, 4f, relleno, borde);</span>
+
+        // Brillo superior
+<span class="nc" id="L56">        sr.setColor(1f, 1f, 1f, 0.08f + 0.12f * brillo);</span>
+<span class="nc" id="L57">        sr.rect(x + 8f, y + levantar + alto - 14f, ancho - 16f, 6f);</span>
+
+        // Marcador lateral
+<span class="nc bnc" id="L60" title="All 2 branches missed.">        if (brillo &gt; 0.05f) {</span>
+<span class="nc" id="L61">            sr.setColor(colorAcento.r, colorAcento.g, colorAcento.b, brillo);</span>
+<span class="nc" id="L62">            float ty = y + levantar + alto / 2f;</span>
+<span class="nc" id="L63">            sr.triangle(x - 26f + brillo * 6f, ty - 10f, x - 26f + brillo * 6f, ty + 10f, x - 10f + brillo * 6f, ty);</span>
+        }
+<span class="nc" id="L65">    }</span>
+
+    public void dibujarTexto(SpriteBatch batch) {
+<span class="nc" id="L68">        float levantar = brillo * 4f;</span>
+<span class="nc" id="L69">        float escala = 3f;</span>
+<span class="nc" id="L70">        Recursos.textoCentrado(batch, texto, x + ancho / 2f,</span>
+<span class="nc" id="L71">            y + levantar + alto / 2f + Recursos.altoTexto(escala) / 2f, escala, Color.WHITE);</span>
+<span class="nc" id="L72">    }</span>
+
+<span class="nc" id="L74">    public float getAncho() { return ancho; }</span>
+<span class="nc" id="L75">    public float getAlto() { return alto; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

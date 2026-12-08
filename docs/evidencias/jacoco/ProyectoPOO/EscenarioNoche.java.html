@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EscenarioNoche.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">EscenarioNoche.java</span></div><h1>EscenarioNoche.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.Random;
+
+/**
+ * Nivel 3: bosque maldito de noche, con luna, torre en ruinas, fuegos fatuos,
+ * piedras con runas flotantes, una lápida y cristales venenosos.
+ * Enemigos: esqueletos con espada y nigromantes. Al final espera el jefe.
+ */
+public class EscenarioNoche extends Escenario {
+    private static final int CANTIDAD_ESTRELLAS = 90;
+<span class="nc" id="L15">    private final float[] estrellasX = new float[CANTIDAD_ESTRELLAS]; // 0..1</span>
+<span class="nc" id="L16">    private final float[] estrellasY = new float[CANTIDAD_ESTRELLAS]; // 0..1</span>
+<span class="nc" id="L17">    private final float[] estrellasFase = new float[CANTIDAD_ESTRELLAS];</span>
+
+<span class="nc" id="L19">    private final Color tmpColor = new Color();</span>
+    public EscenarioNoche() {
+<span class="nc" id="L21">        super(&quot;Noche&quot;, &quot;070b1f&quot;, &quot;2a1f4a&quot;, &quot;1e3d2f&quot;, 100f, 5);</span>
+<span class="nc" id="L22">        Random r = new Random(42); // semilla fija: las estrellas no cambian de lugar</span>
+<span class="nc bnc" id="L23" title="All 2 branches missed.">        for (int i = 0; i &lt; CANTIDAD_ESTRELLAS; i++) {</span>
+<span class="nc" id="L24">            estrellasX[i] = r.nextFloat();</span>
+<span class="nc" id="L25">            estrellasY[i] = 0.35f + r.nextFloat() * 0.65f;</span>
+<span class="nc" id="L26">            estrellasFase[i] = r.nextFloat() * 6.28f;</span>
+        }
+<span class="nc" id="L28">        final ZonaEnemigo.Tipo MELEE = ZonaEnemigo.Tipo.CUERPO_A_CUERPO;</span>
+<span class="nc" id="L29">        final ZonaEnemigo.Tipo RANGO = ZonaEnemigo.Tipo.DISTANCIA;</span>
+
+        // ---- Tramo 1: piedras con runas ----
+<span class="nc" id="L32">        Plataforma runaBaja = agregar(new Plataforma(t(0, 0.17f),  95f, 150f, Plataforma.Estilo.RUNA));</span>
+<span class="nc" id="L33">        Plataforma segunda = agregar(new Plataforma(t(0, 0.31f), 185f, 150f, Plataforma.Estilo.RUNA));</span>
+<span class="nc" id="L34">        Plataforma runaAlta = agregar(new Plataforma(t(0, 0.46f), 275f, 190f, Plataforma.Estilo.RUNA));</span>
+<span class="nc" id="L35">        Plataforma cuarta = agregar(new Plataforma(t(0, 0.64f), 185f, 150f, Plataforma.Estilo.RUNA));</span>
+<span class="nc" id="L36">        Plataforma baja = agregar(new Plataforma(t(0, 0.78f),  95f, 150f, Plataforma.Estilo.RUNA));</span>
+<span class="nc" id="L37">        agregar(BloqueSolido.sobre(runaAlta, 120f, 40f, 52f, BloqueSolido.Estilo.LAPIDA));</span>
+<span class="nc" id="L38">        agregar(Pinchos.sobre(baja, 80f, 54f, 26f, Pinchos.Estilo.CRISTAL));</span>
+<span class="nc" id="L39">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(0, 0.22f), t(0, 0.95f)));</span>
+<span class="nc" id="L40">        agregarZona(ZonaEnemigo.enPlataforma(MELEE, segunda));</span>
+<span class="nc" id="L41">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, cuarta));</span>
+
+        // ---- Tramo 2: ascensor sobre el abismo y cristales ----
+<span class="nc" id="L44">        Plataforma tras = piezaFosoAscensor(t(1, 0.10f));</span>
+<span class="nc" id="L45">        Plataforma sobreCristales = piezaPinchos(t(1, 0.60f));</span>
+<span class="nc" id="L46">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, tras));</span>
+<span class="nc" id="L47">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(0, 0.95f), t(1, 0.10f)));</span>
+
+        // ---- Tramo 3: foso y muro del cementerio ----
+<span class="nc" id="L50">        Plataforma escalon = piezaFosoEscalones(t(2, 0.06f));</span>
+<span class="nc" id="L51">        Plataforma antesMuro = piezaMuro(t(2, 0.68f));</span>
+<span class="nc" id="L52">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(2, 0.0f), t(2, 1.0f)));</span>
+
+        // ---- Tramo 4: abismo con plataforma móvil ----
+<span class="nc" id="L55">        Plataforma premio = piezaFosoMovil(t(3, 0.14f));</span>
+<span class="nc" id="L56">        agregarZona(ZonaEnemigo.enPlataforma(RANGO, premio));</span>
+<span class="nc" id="L57">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(3, 0.0f), t(3, 0.14f)));</span>
+
+        // ---- Tramo 5: el camino al trono ----
+<span class="nc" id="L60">        Plataforma ultimoPinchos = piezaPinchos(t(4, 0.04f));</span>
+<span class="nc" id="L61">        Plataforma ultimo = piezaFosoAscensor(t(4, 0.46f));</span>
+<span class="nc" id="L62">        agregarZona(ZonaEnemigo.enSuelo(MELEE, t(3, 0.75f), t(4, 0.04f)));</span>
+
+        // Lugares posibles para ítems
+<span class="nc" id="L65">        puntoItemSobre(runaBaja);</span>
+<span class="nc" id="L66">        puntoItemSobre(runaAlta);</span>
+<span class="nc" id="L67">        puntoItemSobre(tras);</span>
+<span class="nc" id="L68">        puntoItemSobre(sobreCristales);</span>
+<span class="nc" id="L69">        puntoItemSobre(escalon);</span>
+<span class="nc" id="L70">        puntoItemSobre(antesMuro);</span>
+<span class="nc" id="L71">        puntoItemSobre(premio);</span>
+<span class="nc" id="L72">        puntoItemSobre(ultimoPinchos);</span>
+<span class="nc" id="L73">        puntoItemSobre(ultimo);</span>
+<span class="nc" id="L74">        puntoItemSuelo(t(0, 0.12f));</span>
+<span class="nc" id="L75">    }</span>
+
+    @Override
+<span class="nc" id="L78">    protected Plataforma.Estilo estiloPlataforma() { return Plataforma.Estilo.RUNA; }</span>
+
+    @Override
+<span class="nc" id="L81">    protected BloqueSolido.Estilo estiloMuro() { return BloqueSolido.Estilo.LAPIDA; }</span>
+
+    @Override
+<span class="nc" id="L84">    protected Pinchos.Estilo estiloPinchos() { return Pinchos.Estilo.CRISTAL; }</span>
+
+    @Override
+<span class="nc" id="L87">    public String getSubtitulo() { return &quot;NIVEL 3&quot;; }</span>
+
+    @Override
+<span class="nc" id="L90">    public PaletaEnemigo getPaletaEnemigos() { return PaletaEnemigo.noche(); }</span>
+
+    @Override
+    protected void dibujarFondo(ShapeRenderer sr, float w, float h) {
+        // Estrellas que titilan
+<span class="nc bnc" id="L95" title="All 2 branches missed.">        for (int i = 0; i &lt; CANTIDAD_ESTRELLAS; i++) {</span>
+<span class="nc" id="L96">            float brillo = 0.45f + 0.55f * Math.abs(MathUtils.sin(tiempo * 1.5f + estrellasFase[i]));</span>
+<span class="nc bnc" id="L97" title="All 2 branches missed.">            float t = (i % 7 == 0) ? 4f : 2f;</span>
+<span class="nc" id="L98">            sr.setColor(1f, 1f, 0.95f, brillo);</span>
+<span class="nc" id="L99">            sr.rect(estrellasX[i] * w, estrellasY[i] * h, t, t);</span>
+<span class="nc bnc" id="L100" title="All 2 branches missed.">            if (i % 7 == 0) {</span>
+<span class="nc" id="L101">                sr.setColor(1f, 1f, 1f, brillo * 0.35f);</span>
+<span class="nc" id="L102">                sr.rect(estrellasX[i] * w - 3, estrellasY[i] * h + 1, 10, 2);</span>
+<span class="nc" id="L103">                sr.rect(estrellasX[i] * w + 1, estrellasY[i] * h - 3, 2, 10);</span>
+            }
+        }
+
+        // Luna creciente con halo
+<span class="nc" id="L108">        astro(sr, w * 0.80f, h * 0.80f, 50, Color.valueOf(&quot;f4f1de&quot;), Color.valueOf(&quot;9fb4ff&quot;));</span>
+<span class="nc" id="L109">        float t = (h * 0.80f + 10 - alturaPiso) / (h - alturaPiso);</span>
+<span class="nc" id="L110">        sr.setColor(Recursos.mezclar(colorHorizonte, colorCielo, t, tmpColor));</span>
+<span class="nc" id="L111">        sr.circle(w * 0.80f + 20, h * 0.80f + 10, 42, 40);</span>
+
+        // Montañas en dos capas
+<span class="nc" id="L114">        sr.setColor(Color.valueOf(&quot;1f2650&quot;));</span>
+<span class="nc" id="L115">        sr.triangle(w * 0.00f, alturaPiso, w * 0.20f, h * 0.45f, w * 0.42f, alturaPiso);</span>
+<span class="nc" id="L116">        sr.triangle(w * 0.30f, alturaPiso, w * 0.55f, h * 0.55f, w * 0.80f, alturaPiso);</span>
+<span class="nc" id="L117">        sr.triangle(w * 0.65f, alturaPiso, w * 0.85f, h * 0.40f, w * 1.05f, alturaPiso);</span>
+<span class="nc" id="L118">        sr.setColor(Color.valueOf(&quot;171c3c&quot;));</span>
+<span class="nc" id="L119">        sr.triangle(w * 0.20f, alturaPiso, w * 0.20f, h * 0.45f, w * 0.42f, alturaPiso);</span>
+<span class="nc" id="L120">        sr.triangle(w * 0.55f, alturaPiso, w * 0.55f, h * 0.55f, w * 0.80f, alturaPiso);</span>
+<span class="nc" id="L121">        sr.triangle(w * 0.85f, alturaPiso, w * 0.85f, h * 0.40f, w * 1.05f, alturaPiso);</span>
+
+        // Torre en ruinas sobre la montaña del centro
+<span class="nc" id="L124">        float tx = w * 0.53f;</span>
+<span class="nc" id="L125">        sr.setColor(Color.valueOf(&quot;141b30&quot;));</span>
+<span class="nc" id="L126">        sr.rect(tx, h * 0.45f, 46, 120);</span>
+<span class="nc" id="L127">        sr.rect(tx - 6, h * 0.45f + 120, 14, 18);     // almenas</span>
+<span class="nc" id="L128">        sr.rect(tx + 16, h * 0.45f + 120, 14, 18);</span>
+<span class="nc" id="L129">        sr.rect(tx + 38, h * 0.45f + 120, 10, 10);    // almena rota</span>
+<span class="nc" id="L130">        float luz = 0.7f + 0.3f * MathUtils.sin(tiempo * 7f) * MathUtils.sin(tiempo * 3.1f);</span>
+<span class="nc" id="L131">        sr.setColor(0.96f, 0.82f, 0.25f, 0.25f * luz);</span>
+<span class="nc" id="L132">        sr.circle(tx + 22, h * 0.45f + 78, 22);</span>
+<span class="nc" id="L133">        sr.setColor(0.96f, 0.82f, 0.25f, luz);         // ventana encendida</span>
+<span class="nc" id="L134">        sr.rect(tx + 17, h * 0.45f + 70, 10, 16);</span>
+
+        // Murciélagos cruzando la luna
+<span class="nc bnc" id="L137" title="All 2 branches missed.">        for (int i = 0; i &lt; 3; i++) {</span>
+<span class="nc" id="L138">            float bx = ((tiempo * 0.06f + i * 0.33f) % 1.2f) * w - 0.1f * w;</span>
+<span class="nc" id="L139">            float by = h * (0.70f + i * 0.05f) + MathUtils.sin(tiempo * 2f + i) * 15f;</span>
+<span class="nc" id="L140">            float ala = MathUtils.sin(tiempo * 16f + i) * 5f;</span>
+<span class="nc" id="L141">            sr.setColor(Color.valueOf(&quot;05060f&quot;));</span>
+<span class="nc" id="L142">            sr.rect(bx - 2, by - 2, 5, 5);</span>
+<span class="nc" id="L143">            sr.triangle(bx, by, bx - 12, by + ala, bx - 6, by - 2);</span>
+<span class="nc" id="L144">            sr.triangle(bx + 2, by, bx + 14, by + ala, bx + 8, by - 2);</span>
+        }
+<span class="nc" id="L146">    }</span>
+
+    @Override
+    protected void dibujarDecoracion(ShapeRenderer sr, float w, float h) {
+<span class="nc" id="L150">        sr.setColor(Color.valueOf(&quot;16301f&quot;));</span>
+<span class="nc" id="L151">        sr.rect(0, alturaPiso - 12, w, 12);</span>
+<span class="nc" id="L152">        sr.setColor(Color.valueOf(&quot;2f5e45&quot;));</span>
+<span class="nc" id="L153">        sr.rect(0, alturaPiso - 3, w, 3);</span>
+
+<span class="nc" id="L155">        arbol(sr, w * 0.12f, alturaPiso, 1.0f);</span>
+<span class="nc" id="L156">        arbol(sr, w * 0.33f, alturaPiso, 1.4f);</span>
+<span class="nc" id="L157">        arbol(sr, w * 0.58f, alturaPiso, 1.1f);</span>
+<span class="nc" id="L158">        arbol(sr, w * 0.88f, alturaPiso, 1.5f);</span>
+
+        // Tumbas pequeñas
+<span class="nc" id="L161">        sr.setColor(Color.valueOf(&quot;4b5068&quot;));</span>
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (libre(w * 0.26f, 16f)) {</span>
+<span class="nc" id="L163">            sr.rect(w * 0.26f, alturaPiso, 16, 24);</span>
+<span class="nc" id="L164">            sr.circle(w * 0.26f + 8, alturaPiso + 24, 8);</span>
+        }
+<span class="nc bnc" id="L166" title="All 2 branches missed.">        if (libre(w * 0.70f, 18f)) {</span>
+<span class="nc" id="L167">            sr.rect(w * 0.70f, alturaPiso, 18, 28);</span>
+<span class="nc" id="L168">            sr.circle(w * 0.70f + 9, alturaPiso + 28, 9);</span>
+        }
+<span class="nc" id="L170">    }</span>
+
+    @Override
+    public void dibujarAmbiente(ShapeRenderer sr, float w, float h) {
+        // Niebla baja que se mueve
+<span class="nc bnc" id="L175" title="All 2 branches missed.">        for (int i = 0; i &lt; 6; i++) {</span>
+<span class="nc" id="L176">            float fx = ((i * 0.21f + tiempo * 0.015f) % 1.3f) * w - 0.2f * w;</span>
+<span class="nc" id="L177">            sr.setColor(0.55f, 0.6f, 0.85f, 0.07f);</span>
+<span class="nc" id="L178">            sr.ellipse(fx, alturaPiso - 20 + (i % 3) * 10, w * 0.35f, 50);</span>
+        }
+        // Fuegos fatuos que flotan
+<span class="nc bnc" id="L181" title="All 2 branches missed.">        for (int i = 0; i &lt; 9; i++) {</span>
+<span class="nc" id="L182">            float fx = w * (0.08f + i * 0.105f) + MathUtils.sin(tiempo * 0.9f + i * 1.7f) * 30f;</span>
+<span class="nc" id="L183">            float fy = alturaPiso + 50f + (i * 53 % 180) + MathUtils.sin(tiempo * 1.6f + i) * 18f;</span>
+<span class="nc" id="L184">            float b = 0.5f + 0.5f * MathUtils.sin(tiempo * 4f + i * 2f);</span>
+<span class="nc" id="L185">            sr.setColor(0.49f, 0.98f, 1f, 0.15f * b);</span>
+<span class="nc" id="L186">            sr.circle(fx, fy, 14, 14);</span>
+<span class="nc" id="L187">            sr.setColor(0.49f, 0.98f, 1f, 0.5f + 0.5f * b);</span>
+<span class="nc" id="L188">            sr.rect(fx - 3, fy - 3, 6, 6);</span>
+        }
+<span class="nc" id="L190">    }</span>
+
+    private void arbol(ShapeRenderer sr, float x, float y, float e) {
+<span class="nc bnc" id="L193" title="All 2 branches missed.">        if (!libre(x - 50f * e, 100f * e)) {</span>
+<span class="nc" id="L194">            return;</span>
+        }
+<span class="nc" id="L196">        sr.setColor(Color.valueOf(&quot;3a2818&quot;));</span>
+<span class="nc" id="L197">        sr.rect(x - 8 * e, y, 16 * e, 50 * e);                 // tronco</span>
+<span class="nc" id="L198">        sr.setColor(Color.valueOf(&quot;0f3d2a&quot;));</span>
+<span class="nc" id="L199">        sr.triangle(x - 50 * e, y + 40 * e, x, y + 130 * e, x + 50 * e, y + 40 * e);</span>
+<span class="nc" id="L200">        sr.triangle(x - 40 * e, y + 90 * e, x, y + 170 * e, x + 40 * e, y + 90 * e);</span>
+<span class="nc" id="L201">        sr.setColor(Color.valueOf(&quot;0a2a1d&quot;));</span>
+<span class="nc" id="L202">        sr.triangle(x, y + 40 * e, x, y + 130 * e, x + 50 * e, y + 40 * e);</span>
+<span class="nc" id="L203">        sr.triangle(x, y + 90 * e, x, y + 170 * e, x + 40 * e, y + 90 * e);</span>
+<span class="nc" id="L204">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

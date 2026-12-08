@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegistroDecisiones.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">proyecto-poo</a> &gt; <a href="index.source.html" class="el_package">ProyectoPOO</a> &gt; <span class="el_source">RegistroDecisiones.java</span></div><h1>RegistroDecisiones.java</h1><pre class="source lang-java linenums">package ProyectoPOO;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import com.badlogic.gdx.utils.Json;
+import com.badlogic.gdx.utils.JsonWriter;
+import com.badlogic.gdx.Gdx;
+
+<span class="nc" id="L10">public class RegistroDecisiones {</span>
+
+<span class="nc" id="L12">    private final List&lt;String&gt; decisiones = new ArrayList&lt;&gt;();</span>
+
+    public void registrar(String rendimiento, String estrategia, String motivo) {
+
+<span class="nc" id="L16">        String registro = LocalDateTime.now()</span>
+                + &quot; | Rendimiento: &quot; + rendimiento
+                + &quot; | Estrategia: &quot; + estrategia
+                + &quot; | Motivo: &quot; + motivo;
+
+<span class="nc" id="L21">        decisiones.add(registro);</span>
+
+<span class="nc" id="L23">        System.out.println(&quot;Decision adaptativa: &quot; + registro);</span>
+<span class="nc" id="L24">    }</span>
+
+    public List&lt;String&gt; getDecisiones() {
+<span class="nc" id="L27">        return new ArrayList&lt;&gt;(decisiones);</span>
+    }
+    
+   // Convertir el historial a JSON estándar
+    public String convertirAJson() {
+<span class="nc" id="L32">        Json json = new Json();</span>
+
+        // Usar JSON estándar, con comillas y comas
+<span class="nc" id="L35">        json.setOutputType(JsonWriter.OutputType.json);</span>
+
+<span class="nc" id="L37">        String[] registros = decisiones.toArray(new String[0]);</span>
+
+<span class="nc" id="L39">        return json.prettyPrint(registros);</span>
+    }
+    
+    // Guardar el historial de decisiones en un archivo JSON
+    public void guardarEnArchivo() {
+
+<span class="nc" id="L45">        String contenidoJson = convertirAJson();</span>
+
+<span class="nc" id="L47">        Gdx.files.local(&quot;registro_decisiones.json&quot;)</span>
+<span class="nc" id="L48">                .writeString(contenidoJson, false, &quot;UTF-8&quot;);</span>
+
+<span class="nc" id="L50">        System.out.println(&quot;Historial de decisiones guardado en JSON&quot;);</span>
+<span class="nc" id="L51">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
