@@ -1,0 +1,92 @@
+@startuml
+title Integration - Sistema de dificultad adaptativa
+
+skinparam classAttributeIconSize 0
+top to bottom direction
+
+class PantallaJuego {
+    - estadisticas : EstadisticasJugador
+    - evaluador : EvaluadorRendimiento
+    - selector : SelectorEstrategia
+}
+
+class EstadisticasJugador {
+    - daniosRecibidos : int
+    - enemigosDerrotados : int
+    + registrarDanio() : void
+    + registrarEnemigoDerrotado() : void
+    + getDaniosRecibidos() : int
+    + getEnemigosDerrotados() : int
+}
+
+class EvaluadorRendimiento {
+    + evaluar(estadisticas : EstadisticasJugador) : String
+}
+
+class SelectorEstrategia {
+    + seleccionar(rendimiento : String) : EstrategiaAdaptativa
+}
+
+interface EstrategiaAdaptativa {
+    + getNombre() : String
+    + aplicar(jugador : Personaje) : void
+}
+
+class EstrategiaNormal {
+    + aplicar(jugador : Personaje) : void
+}
+
+class EstrategiaAyuda {
+    + aplicar(jugador : Personaje) : void
+}
+
+class EstrategiaScala {
+    + aplicar(jugador : Personaje) : Unit
+}
+
+class Personaje {
+    + activarEscudo() : void
+    + setMultiplicadorVelocidad(valor : float) : void
+}
+
+class RegistroDecisiones {
+    + guardarEnJSON()
+}
+
+class ConexionBD {
+    + crearTabla()
+    + guardarDecision()
+}
+
+PantallaJuego --> EstadisticasJugador : registra eventos
+PantallaJuego --> EvaluadorRendimiento : consulta rendimiento
+PantallaJuego --> SelectorEstrategia : solicita estrategia
+
+EvaluadorRendimiento --> EstadisticasJugador : analiza
+SelectorEstrategia ..> EstrategiaAdaptativa : carga con Reflection
+
+EstrategiaAdaptativa <|.. EstrategiaNormal
+EstrategiaAdaptativa <|.. EstrategiaAyuda
+EstrategiaAdaptativa <|.. EstrategiaScala
+
+EstrategiaNormal ..> Personaje : mantiene estado
+EstrategiaAyuda --> Personaje : activa escudo
+EstrategiaScala --> Personaje : velocidad x 0.9
+
+PantallaJuego --> RegistroDecisiones : registra decisión
+PantallaJuego --> ConexionBD : persiste decisión
+
+note right of SelectorEstrategia
+  Utiliza Java Reflection:
+  Class.forName()
+  getDeclaredConstructor()
+  newInstance()
+end note
+
+note right of EstrategiaScala
+  Implementación escrita en Scala.
+  Se ejecuta en la misma JVM
+  que las clases Java.
+end note
+
+@enduml

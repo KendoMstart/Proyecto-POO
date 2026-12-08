@@ -1,0 +1,51 @@
+@startuml
+title Diagrama UML - Escenarios y elementos del mapa
+
+skinparam classAttributeIconSize 0
+top to bottom direction
+
+abstract class Escenario {
+    + actualizar()
+    + dibujar()
+}
+
+class EscenarioPradera
+class EscenarioDesierto
+class EscenarioNoche
+class EscenarioJefe
+
+Escenario <|-- EscenarioPradera
+Escenario <|-- EscenarioDesierto
+Escenario <|-- EscenarioNoche
+Escenario <|-- EscenarioJefe
+
+abstract class ElementoMapa {
+    + actualizar()
+    + dibujar()
+}
+
+class Plataforma
+class PlataformaMovil
+class BloqueSolido
+class Pinchos
+class Foso
+
+ElementoMapa <|-- Plataforma
+Plataforma <|-- PlataformaMovil
+ElementoMapa <|-- BloqueSolido
+ElementoMapa <|-- Pinchos
+ElementoMapa <|-- Foso
+
+Escenario "1" o-- "0..*" ElementoMapa : contiene
+
+note right of Escenario
+  Define la estructura común
+  de los distintos niveles
+end note
+
+note right of ElementoMapa
+  Representa plataformas,
+  obstáculos y peligros
+end note
+
+@enduml

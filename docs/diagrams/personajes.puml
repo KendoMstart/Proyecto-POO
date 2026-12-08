@@ -1,0 +1,50 @@
+@startuml
+title Diagrama UML - Herencia de personajes
+
+skinparam classAttributeIconSize 0
+top to bottom direction
+
+class Personaje {
+    # vidas : int
+    # stamina : float
+    # multiplicadorVelocidad : float
+    + getVidas()
+    + getStamina()
+    + activarEscudo()
+    + setMultiplicadorVelocidad(valor)
+}
+
+class Heroe {
+    + actualizarAnimacion()
+}
+
+class PRS1 {
+    + habilidadEspecial()
+}
+
+class PRS2 {
+    + habilidadEspecial()
+}
+
+class PRS3 {
+    + habilidadEspecial()
+}
+
+Personaje <|-- Heroe
+Heroe <|-- PRS1
+Heroe <|-- PRS2
+Heroe <|-- PRS3
+
+note right of PRS1
+  Guerrero
+end note
+
+note right of PRS2
+  Mago
+end note
+
+note right of PRS3
+  Arquero
+end note
+
+@enduml

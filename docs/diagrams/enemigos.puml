@@ -1,0 +1,51 @@
+@startuml
+title Diagrama UML - Sistema de enemigos
+
+skinparam classAttributeIconSize 0
+top to bottom direction
+
+abstract class Enemigo {
+    # vidas : int
+    + recibirGolpe()
+    + actualizar()
+    + dibujar()
+    {abstract} + actualizarIA()
+    {abstract} + dibujarCuerpo()
+}
+
+class EnemigoCuerpoACuerpo {
+    + actualizarIA()
+    + dibujarCuerpo()
+}
+
+class EnemigoDistancia {
+    + actualizarIA()
+    + dibujarCuerpo()
+}
+
+class JefeFinal {
+    + actualizarIA()
+    + dibujarCuerpo()
+    + evitarDerrota()
+}
+
+Enemigo <|-- EnemigoCuerpoACuerpo
+Enemigo <|-- EnemigoDistancia
+Enemigo <|-- JefeFinal
+
+note right of EnemigoCuerpoACuerpo
+  Enemigo que ataca
+  a corta distancia
+end note
+
+note right of EnemigoDistancia
+  Enemigo que utiliza
+  proyectiles
+end note
+
+note right of JefeFinal
+  Jefe Rey Sombrio
+  con tres fases
+end note
+
+@enduml
