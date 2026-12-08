@@ -28,3 +28,6 @@ hs_err_pid*.log
 docs/doxygen/
 
 app/target/
+
+# Respaldo del pom.xml
+pom.xml.backup
